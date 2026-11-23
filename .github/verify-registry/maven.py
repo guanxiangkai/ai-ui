@@ -16,7 +16,7 @@ prefix='https://repo.maven.apache.org/maven2/'+group.replace('.','/')+'/'
 def get(url):
     for attempt in range(3):
         try:
-            req=urllib.request.Request(url,headers={'User-Agent':'framework-release-verification'})
+            req=urllib.request.Request(url+'?release_check='+str(time.time_ns()),headers={'User-Agent':'framework-release-verification'})
             with urllib.request.urlopen(req,timeout=14) as response:
                 return response.read()
         except Exception:

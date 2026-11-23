@@ -4,6 +4,7 @@ import io
 import json
 from pathlib import Path
 import tarfile
+import time
 import urllib.request
 from concurrent.futures import ThreadPoolExecutor
 
@@ -18,9 +19,10 @@ def verify(item):
     _, pkg = item
     name, v = pkg['name'], pkg['version']
     uri = 'https://registry.npmjs.org/'+name
-    registry=json.loads(get(uri))
-    published=registry['versions'][v]
-    assert registry['dist-tags']['latest']==v, name
+    registry=json.loads(get(uri+'?release_check='+str(time.time_ns())))
+    published=registry['versions'].get(v)
+    if not published or registry['dist-tags']['latest'] != v:
+        raise OSError(f'Registry still propagating {name}@{v}')
     dist=published['dist']
     assert dist['tarball'].startswith('https://registry.npmjs.org/')
     data=get(dist['tarball'])
