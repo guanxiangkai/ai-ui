@@ -1,0 +1,28 @@
+name: Verify released Maven and npm artifacts from public registries
+on:
+  push:
+    branches: [codex/verify-release-20261123]
+permissions:
+  contents: read
+jobs:
+  public-readback:
+    runs-on: ubuntu-latest
+    timeout-minutes: 65
+    strategy:
+      fail-fast: false
+      matrix:
+        ecosystem: [maven, npm]
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+      - name: Wait for public registry propagation
+        run: python3 .github/verify-registry/wait.py ${{ matrix.ecosystem }}
+      - name: Fetch and verify every published artifact
+        run: python3 .github/verify-registry/${{ matrix.ecosystem }}.py
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
+        with:
+          name: public-release-${{ matrix.ecosystem }}
+          path: ai-*.json
+          if-no-files-found: error
+          retention-days: 7
