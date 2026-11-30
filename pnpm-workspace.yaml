@@ -15,7 +15,7 @@ catalog:
   pinia: 4.1.0
   publint: 0.3.25
   typescript: 7.0.2
-  vite: npm:@voidzero-dev/vite-plus-core@8.3.8000
+  vite: npm:@voidzero-dev/vite-plus-core@8.3.8001
   vite-plus: 1.8.0
   unplugin-dts: 1.1.2
   vitest: 5.1.2
