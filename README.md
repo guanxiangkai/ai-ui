@@ -25,7 +25,7 @@ AI UI 是面向通用 AI 应用的前端基础组件库。仓库采用 pnpm mono
 ## 技术基线
 
 - Node.js 26.13.1 LTS
-- pnpm 12.21.0
+- pnpm 12.24.0
 - TypeScript 7.0.2（根工具链及纯 TS 包）；Vue UI 包使用 TypeScript 6.0.3 编译器 API
 - Vue 3.5、Pinia 4、Vue Router 5
 - Vite+ 1.7.0（Vite 8.3、Vitest 5.1、Oxlint、Oxfmt、tsdown、Vite Task）
