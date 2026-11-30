@@ -1,0 +1,54 @@
+name: Verify pnpm and Vite+ updates
+on:
+  push:
+    branches: [codex/resolve-pnpm-and-vite-20261130]
+permissions:
+  contents: read
+jobs:
+  verify:
+    name: Resolve and check ${{ matrix.candidate }}
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - candidate: pnpm
+          - candidate: vite-plus
+            ref: b7146de569a4bdc63946acea7ee7c3b19dc38424
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          ref: ${{ matrix.ref || github.sha }}
+          persist-credentials: false
+      - uses: voidzero-dev/setup-vp@cab1ab9eaff52d4857875f4f2c016e36af8f2c76
+        with:
+          node-version-file: .node-version
+          run-install: false
+          cache: false
+      - name: Update the Vite alias on the Dependabot candidate
+        if: matrix.candidate == 'vite-plus'
+        run: |
+          python3 - <<'PY'
+          from pathlib import Path
+          path = Path('pnpm-workspace.yaml')
+          old = 'vite: npm:@voidzero-dev/vite-plus-core@8.3.8000'
+          text = path.read_text()
+          assert text.count(old) == 1
+          path.write_text(text.replace(old, 'vite: npm:@voidzero-dev/vite-plus-core@8.3.8001'))
+          PY
+      - name: Generate the lockfile on Linux
+        run: vp install --lockfile-only --no-frozen-lockfile
+      - name: Check dependency installation and workspace quality
+        run: |
+          vp install --frozen-lockfile
+          vp pm audit
+          node scripts/verify-beautify.mjs
+          vp run ready
+      - name: Record the generated patch
+        run: |
+          git diff --check
+          git diff --binary -- pnpm-lock.yaml pnpm-workspace.yaml > "$RUNNER_TEMP/resolved.patch"
+          test -s "$RUNNER_TEMP/resolved.patch"
+          sha256sum "$RUNNER_TEMP/resolved.patch"
+          base64 -w 1000 "$RUNNER_TEMP/resolved.patch" | sed 's/^/LOCK_PATCH_64 /'
