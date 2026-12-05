@@ -28,7 +28,7 @@ AI UI 是面向通用 AI 应用的前端基础组件库。仓库采用 pnpm mono
 - pnpm 12.21.0
 - TypeScript 7.0.2（根工具链及纯 TS 包）；Vue UI 包使用 TypeScript 6.0.3 编译器 API
 - Vue 3.5、Pinia 4、Vue Router 5
-- Vite+ 1.7.0（Vite 8.3、Vitest 5.1、Oxlint、Oxfmt、tsdown、Vite Task）
+- Vite+ 1.8.0（Vite 8.3、Vitest 5.1、Oxlint、Oxfmt、tsdown、Vite Task）
 - Element Plus 2.14
 
 所有版本均锁定在 workspace catalog、根目录和各软件包的 `package.json` 中。pnpm 使用严格的
@@ -66,7 +66,7 @@ vp run ready
 ### 依赖与架构选择依据（2026-11-23）
 
 - 开发机和 CI 使用 Node.js 26 LTS。pnpm 的精确版本由根目录的 `packageManager` 声明，CI 使用 Linux 生成并校验锁文件。
-- Vite+ 1.7.0 配套使用 Vite core 8.3.8000 和 Vitest 5.1.0。`@guanxiangkai/build-config` 的消费项目也需要使用兼容的 Vite+ 1.x。参见 [Vite+ 发布说明](https://github.com/voidzero-dev/vite-plus/releases/tag/v1.7.0)。
+- Vite+ 1.8.0 配套使用 Vite core 8.3.8001 和 Vitest 5.1.2。`@guanxiangkai/build-config` 的消费项目也需要使用兼容的 Vite+ 1.x。参见 [Vite+ 发布说明](https://github.com/voidzero-dev/vite-plus/releases/tag/v1.8.0)。
 - Vue 运行时和 SFC 编译器同步固定为 3.5.46。纯 TypeScript 包使用 7.0.2，UI 包的 SFC 宏解析和声明生成通过命名 catalog `vueCompiler` 使用 TypeScript 6.0.3 的 JavaScript Compiler API。
 - UI 声明由 `unplugin-dts` 的 Vue processor 生成。发布检查用 `publint` 检查打包后的入口和声明文件。
 - 评估了 VueUse 与 TanStack Query：目前没有跨页面查询缓存、失效广播或离线持久化需求，现有 latest-request
