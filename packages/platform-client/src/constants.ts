@@ -12,4 +12,5 @@ export const PLATFORM_API_CODES = {
 export const PLATFORM_HTTP_STATUS = {
   NO_CONTENT: 204,
   UNAUTHORIZED: 401,
+  FORBIDDEN: 403,
 } as const;

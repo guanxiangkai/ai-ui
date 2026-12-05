@@ -40,6 +40,9 @@ overrides:
   launch-editor: 2.14.2
   brace-expansion: 5.0.13
   source-map-js: 1.2.4
+  "cross-spawn@7": 7.1.1
+  "minimatch@11": 11.0.10
+  "ws@8": 8.23.0
   # 仅调整 js-beautify 的两个跨主版本依赖，CI 验证 CLI 的通配符与缩进。
   "js-beautify@2.0.3>glob": 14.0.6
   "js-beautify@2.0.3>editorconfig": 4.0.1

@@ -32,6 +32,8 @@ export { PlatformHttpClient } from "./http.js";
 export { addAccessTokenToJsonBody, addAccessTokenToQuery, assertAccessToken } from "./token.js";
 export type { AccessTokenPlacement } from "./token.js";
 export { PlatformSchedulerClient } from "./scheduler.js";
+export { PlatformSseClient } from "./sse.js";
+export type { PlatformSseMessage, PlatformSseSubscription } from "./sse.js";
 export { PlatformSystemClient } from "./system.js";
 export { filterTree, flattenTree, mapTree, walkTree } from "./tree.js";
 export type {
