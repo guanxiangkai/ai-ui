@@ -11,7 +11,7 @@ catalog:
   "@vue/test-utils": 2.6.0
   element-plus: 2.14.8
   happy-dom: 21.0.4
-  javascript-obfuscator: 5.10.1
+  javascript-obfuscator: 5.11.0
   pinia: 4.1.0
   publint: 0.3.25
   typescript: 7.0.2
