@@ -24,11 +24,11 @@ AI UI 是面向通用 AI 应用的前端基础组件库。仓库采用 pnpm mono
 
 ## 技术基线
 
-- Node.js 24.21.0 LTS
+- Node.js 24.22.3 LTS
 - pnpm 11.27.0
 - TypeScript 7.0.2（根工具链及纯 TS 包）；Vue UI 包使用 TypeScript 6.0.3 编译器 API
 - Vue 3.5、Pinia 4、Vue Router 5
-- Vite+ 0.3.2（Vite 8.3、Vitest 4.1、Oxlint、Oxfmt、tsdown、Vite Task）
+- Vite+ 1.7.0（Vite 8.3、Vitest 4.1、Oxlint、Oxfmt、tsdown、Vite Task）
 - Element Plus 2.14
 
 所有版本均锁定在 workspace catalog、根目录和各软件包的 `package.json` 中。pnpm 使用严格的
@@ -70,20 +70,20 @@ vp run ready
 
 | 依赖                                                                         | 本次版本                                                | 选择依据                                                                           |
 | ---------------------------------------------------------------------------- | ------------------------------------------------------- | ---------------------------------------------------------------------------------- |
-| Node.js / Node 类型                                                          | 24.21.0 / 24.13.5                                       | 跟进 Node 24 LTS，保持类型代际一致；不切换非 LTS 的 Node 26                        |
+| Node.js / Node 类型                                                          | 24.22.3 / 24.13.5                                       | 跟进 Node 24 LTS，保持类型代际一致；不切换非 LTS 的 Node 26                        |
 | pnpm                                                                         | 11.27.0                                                 | 采用 11.x 当前稳定版，包含 workspace peer 与安装修复；12.4.2 的跨代迁移单独评估    |
-| Vite+ / 内置 Vite core                                                       | 0.3.2 / 0.3.2                                           | 同步升级；0.3.3 发布未满 24 小时，暂不采用                                         |
-| Vue / SFC 编译器                                                             | 3.5.43 / 3.5.43                                         | 同步升级补丁，避免运行时与编译器错配                                               |
+| Vite+ / 内置 Vite core                                                       | 1.7.0 / 8.3.8000                                        | 按官方 1.x 迁移规则同步升级，移除宽泛 Vite peer 放行                               |
+| Vue / SFC 编译器                                                             | 3.5.45 / 3.5.45                                         | 同步升级补丁，避免运行时与编译器错配                                               |
 | Vue 插件 / Test Utils / Happy DOM                                            | 6.0.9 / 2.5.1 / 20.14.5                                 | 采用已过隔离期的修复版本                                                           |
 | Changesets                                                                   | 3.0.3                                                   | 修复更新内部依赖时截断 semver 范围的问题                                           |
 | TypeScript / Vitest                                                          | 7.0.2 / 4.1.11                                          | 默认使用 TypeScript 7，测试继续使用 Vite+ 内置版本                                 |
 | Vue UI 包的 TypeScript                                                       | 6.0.3                                                   | 通过 `catalog:vueCompiler` 固定 SFC 宏解析和声明生成所需的 JavaScript Compiler API |
 | Element Plus                                                                 | 2.14.5                                                  | 2.14.6 发布未满 24 小时，暂不采用                                                  |
-| Pinia / Router / language-core / unplugin-dts / publint / icons / obfuscator | 4.0.3 / 5.3.1 / 3.3.11 / 1.1.0 / 0.3.24 / 2.3.2 / 5.7.0 | 核验时已是对应包的稳定最新版本                                                     |
+| Pinia / Router / language-core / unplugin-dts / publint / icons / obfuscator | 4.1.0 / 5.3.1 / 3.3.11 / 1.1.0 / 0.3.24 / 2.3.2 / 5.7.0 | 核验时已是对应包的稳定最新版本                                                     |
 
 - [Node 24.21.0 官方博客](https://nodejs.org/en/blog/release/v24.21.0)列出 OpenSSL、Undici 与根证书更新；
   [pnpm 11.27.0 发布说明](https://github.com/pnpm/pnpm/releases/tag/v11.27.0)提供当前代际的安装与 workspace 修复。
-- [Vite+ 0.3.2 发布说明](https://github.com/voidzero-dev/vite-plus/releases/tag/v0.3.2)确认内置 Vitest 仍为 `4.1.11`；
+- [Vite+ 1.7.0 发布说明](https://github.com/voidzero-dev/vite-plus/releases/tag/v1.7.0)说明 core 版本编码内置 Vite 版本，项目应同步更新 alias；
   按 [Vite 迁移指南](https://vite.dev/guide/migration)使用 `rolldownOptions`，移除 UI 构建中已弃用的 `rollupOptions`。
 - [TypeScript 7 官方博客](https://devblogs.microsoft.com/typescript/announcing-typescript-7-0/)说明 Vue/Volar
   仍依赖 TypeScript 6 的 JavaScript Compiler API。默认 catalog 使用 `7.0.2`，供根工具链与

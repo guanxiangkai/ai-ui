@@ -9,27 +9,24 @@ updates:
       timezone: Asia/Shanghai
     open-pull-requests-limit: 5
     target-branch: main
-    ignore:
-      - dependency-name: typescript
-        update-types:
-          - version-update:semver-major
-      - dependency-name: "@types/node"
-        update-types:
-          - version-update:semver-major
+    versioning-strategy: increase
     groups:
       frontend-toolchain:
         patterns:
+          - "vite-plus"
           - "@voidzero-dev/*"
-          - typescript
-          - vite-plus
-          - vitest
+          - "vitest"
+          - "typescript"
+          - "@types/node"
       vue-platform:
         patterns:
-          - vue
+          - "vue"
+          - "vue-router"
+          - "pinia"
           - "@vue/*"
-          - pinia
-          - vue-router
-          - element-plus
+          - "@vitejs/plugin-vue"
+          - "element-plus"
+          - "@element-plus/*"
   - package-ecosystem: github-actions
     directory: /
     schedule:
