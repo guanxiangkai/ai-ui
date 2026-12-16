@@ -1,5 +1,6 @@
 <template>
   <el-dialog
+    :append-to="overlayTarget"
     :model-value="modelValue"
     title="配置角色菜单权限"
     width="760px"
@@ -57,6 +58,7 @@
 </template>
 
 <script setup lang="ts">
+import { usePlatformOverlayTarget } from "../theme.js";
 import { computed, nextTick, ref, watch } from "vue";
 import { ElButton, ElCheckbox, ElDialog, ElEmpty, ElMessage, ElTree } from "element-plus";
 import { flattenTree, type MenuTreeNode, type SystemClient } from "@guanxiangkai/platform-client";
@@ -230,4 +232,5 @@ function close() {
   loadSucceeded.value = false;
   loadedRoleId.value = undefined;
 }
+const overlayTarget = usePlatformOverlayTarget();
 </script>

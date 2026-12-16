@@ -17,6 +17,7 @@ const emit = defineEmits<{
   submit: [request: PlatformLoginCredentials];
 }>();
 
+const titleId = useId();
 const usernameId = useId();
 const passwordId = useId();
 const errorId = useId();
@@ -25,6 +26,7 @@ const validationError = ref("");
 const visibleError = computed(() => validationError.value || props.error);
 
 function submit(): void {
+  if (props.loading) return;
   const username = form.username.trim();
   if (username.length === 0 || form.password.length === 0) {
     validationError.value = "请输入账号和密码";
@@ -37,10 +39,10 @@ function submit(): void {
 </script>
 
 <template>
-  <section class="platform-login" aria-labelledby="platform-login-title">
+  <section class="platform-login" :aria-labelledby="titleId">
     <header class="platform-login__header">
       <slot name="brand" />
-      <h1 id="platform-login-title" class="platform-login__title">
+      <h1 :id="titleId" class="platform-login__title">
         <slot name="title">登录</slot>
       </h1>
       <p class="platform-login__description">
@@ -61,6 +63,8 @@ function submit(): void {
     <form
       class="platform-login__form"
       :aria-describedby="visibleError ? errorId : undefined"
+      :aria-busy="loading"
+      @input="validationError = ''"
       @submit.prevent="submit"
     >
       <label class="platform-login__field" :for="usernameId">
@@ -105,7 +109,7 @@ function submit(): void {
 .platform-login {
   box-sizing: border-box;
   width: min(100%, 420px);
-  padding: var(--platform-space-8);
+  padding: min(7vw, var(--platform-space-8));
   color: var(--platform-color-text);
   background: var(--platform-color-surface);
   border: 1px solid var(--platform-color-border);
@@ -120,7 +124,7 @@ function submit(): void {
 
 .platform-login__title {
   margin: var(--platform-space-2) 0 0;
-  font-size: 24px;
+  font-size: clamp(22px, 3vw, 28px);
   line-height: 1.3;
 }
 
@@ -149,6 +153,7 @@ function submit(): void {
 }
 
 .platform-login__submit {
+  min-height: 40px;
   width: 100%;
   margin-top: var(--platform-space-2);
 }

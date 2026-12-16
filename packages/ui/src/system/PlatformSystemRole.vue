@@ -163,7 +163,7 @@ import PlatformPager from "./PlatformPager.vue";
 import PlatformRoleFormDialog from "./PlatformRoleFormDialog.vue";
 import PlatformRolePermissionDialog from "./PlatformRolePermissionDialog.vue";
 import { useLatestRequest } from "../composables/useLatestRequest.js";
-import { hasSystemPermission, systemErrorMessage } from "./system-context";
+import { watchSystemAccess, hasSystemPermission, systemErrorMessage } from "./system-context";
 import type { SystemViewProps } from "./system-types";
 
 type EnabledFilter = "all" | "true" | "false";
@@ -174,10 +174,12 @@ const props = withDefaults(defineProps<SystemViewProps>(), {
 });
 const can = (permission: string) => hasSystemPermission(props, permission);
 
-const canCreate = can("system:role:add");
-const canEdit = can("system:role:edit");
-const canDelete = can("system:role:delete");
-const canAssignPermission = can("system:role:query") && can("system:role:assignPermission");
+const canCreate = computed(() => can("system:role:add"));
+const canEdit = computed(() => can("system:role:edit"));
+const canDelete = computed(() => can("system:role:delete"));
+const canAssignPermission = computed(
+  () => can("system:role:query") && can("system:role:assignPermission"),
+);
 
 const listRequest = useLatestRequest();
 const loading = listRequest.loading;
@@ -262,7 +264,7 @@ function openEdit(role: RoleSummary) {
 }
 
 function openPermission(role: RoleSummary) {
-  if (!canAssignPermission) {
+  if (!canAssignPermission.value) {
     return;
   }
 
@@ -287,6 +289,7 @@ async function changeEnabled(role: RoleSummary, enabled: boolean) {
 
 async function remove(role: RoleSummary) {
   try {
+    const stamp = accessGeneration();
     await ElMessageBox.confirm(
       `确认删除角色“${role.roleName}”？已被用户引用的角色将由后端拒绝删除。`,
       "删除角色",
@@ -296,6 +299,7 @@ async function remove(role: RoleSummary) {
         cancelButtonText: "取消",
       },
     );
+    if (stamp !== accessGeneration() || !canDelete.value) return;
     await props.client.deleteRole(role.id);
     ElMessage.success("角色已删除");
     if (page.records.length === 1 && query.pageNum > 1) {
@@ -308,4 +312,12 @@ async function remove(role: RoleSummary) {
     }
   }
 }
+const accessGeneration = watchSystemAccess(
+  props,
+  [canCreate, canEdit, canDelete, canAssignPermission],
+  () => {
+    formVisible.value = false;
+    permissionVisible.value = false;
+  },
+);
 </script>

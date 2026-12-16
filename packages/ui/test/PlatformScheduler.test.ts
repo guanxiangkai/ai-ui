@@ -37,6 +37,11 @@ describe("PlatformScheduler", () => {
     expect(wrapper.text()).toContain("示例定时任务");
     expect(wrapper.text()).toContain("当前系统还没有登记可执行的业务处理器");
     expect(client.applications).toHaveBeenCalledOnce();
+    expect(client.applications).toHaveBeenCalledWith({ signal: expect.any(AbortSignal) });
+    await wrapper.setProps({ view: "task-records" });
+    await flushPromises();
+    expect(wrapper.text()).not.toContain("当前系统还没有登记可执行的业务处理器");
+    expect(client.applications).toHaveBeenCalledOnce();
     expect(client.tasks).toHaveBeenCalledWith(
       { page: 1, size: 20 },
       { signal: expect.any(AbortSignal) },

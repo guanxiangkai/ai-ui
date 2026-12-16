@@ -105,6 +105,7 @@
   </section>
 
   <el-drawer
+    :append-to="overlayTarget"
     v-model="drawerVisible"
     title="消息详情"
     size="520px"
@@ -128,6 +129,7 @@
 </template>
 
 <script setup lang="ts">
+import { usePlatformOverlayTarget } from "../theme.js";
 import { computed, onMounted, reactive, ref } from "vue";
 import {
   ElAlert,
@@ -302,4 +304,5 @@ async function setDisplay(message: SystemMessage, display: boolean) {
     await load();
   }
 }
+const overlayTarget = usePlatformOverlayTarget();
 </script>

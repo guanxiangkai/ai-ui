@@ -1,6 +1,6 @@
 import type { AuthSession, LoginRequest, PlatformClient } from "@guanxiangkai/platform-client";
 import { defineStore } from "pinia";
-import { computed, onScopeDispose, ref, watch } from "vue";
+import { computed, onScopeDispose, ref, watch, shallowRef, triggerRef } from "vue";
 
 import { createMemorySessionStorage, type PlatformSessionStorage } from "./storage.js";
 
@@ -55,12 +55,11 @@ export function createPlatformSessionStore(options: PlatformSessionStoreOptions)
       storage.write(session.value);
     const pendingOperations = ref(0);
     const pending = computed(() => pendingOperations.value > 0);
-    const expiryTick = ref(0);
+    const expiryCheck = shallowRef(isSessionExpired);
     const isAuthenticated = computed(() => {
-      void expiryTick.value;
       return (
         (session.value?.accessToken.length ?? 0) > 0 &&
-        (session.value === null || !isSessionExpired(session.value))
+        (session.value === null || !expiryCheck.value(session.value))
       );
     });
     const accessToken = computed(() => session.value?.accessToken ?? null);
@@ -80,7 +79,7 @@ export function createPlatformSessionStore(options: PlatformSessionStoreOptions)
 
       const remainingMs = expiresAtMs - Date.now();
       if (remainingMs <= 0) {
-        expiryTick.value += 1;
+        triggerRef(expiryCheck);
         return;
       }
 
@@ -92,7 +91,7 @@ export function createPlatformSessionStore(options: PlatformSessionStoreOptions)
             scheduleExpiryTimer(nextSession);
             return;
           }
-          expiryTick.value += 1;
+          triggerRef(expiryCheck);
         },
         Math.min(remainingMs, maxTimeoutMs),
       );

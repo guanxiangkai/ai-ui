@@ -1,5 +1,17 @@
 # @guanxiangkai/ui
 
+## 0.4.0
+
+### Minor Changes
+
+- 新增 base、system、agent、scheduler 组件和样式入口，支持主题密度、浮层、查询状态及权限变化时的请求取消与视图清理。
+
+### Patch Changes
+
+- Updated dependencies [5606241]
+- Updated dependencies
+  - @guanxiangkai/platform-client@0.7.0
+
 ## 0.3.0
 
 ### Minor Changes

@@ -1,5 +1,12 @@
 # @guanxiangkai/platform-client
 
+## 0.7.0
+
+### Minor Changes
+
+- 5606241: 新增平台 SSE 客户端，复用现有身份传输申请一次性票据，支持断线重新领票和取消订阅。
+- 请求支持取消和按需权限校验。声明 requiredPermission 时提供 getPermissionContext，并用 contextKey 隔离会话和租户。权限仅匹配完整名称或显式通配符。
+
 ## 0.6.0
 
 ### Minor Changes

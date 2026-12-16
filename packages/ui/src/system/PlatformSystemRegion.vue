@@ -85,6 +85,7 @@
   </section>
 
   <el-dialog
+    :append-to="overlayTarget"
     v-model="dialogVisible"
     :title="activeId ? '编辑区域' : '新增区域'"
     width="680px"
@@ -138,6 +139,7 @@
 </template>
 
 <script setup lang="ts">
+import { usePlatformOverlayTarget } from "../theme.js";
 import { computed, onMounted, reactive, ref } from "vue";
 import type { FormInstance, FormRules } from "element-plus";
 import {
@@ -165,7 +167,7 @@ import {
   type SystemRegion,
 } from "@guanxiangkai/platform-client";
 import { useLatestRequest } from "../composables/useLatestRequest.js";
-import { hasSystemPermission, systemErrorMessage } from "./system-context";
+import { watchSystemAccess, hasSystemPermission, systemErrorMessage } from "./system-context";
 import type { SystemViewProps } from "./system-types";
 
 const props = withDefaults(defineProps<SystemViewProps>(), {
@@ -328,7 +330,15 @@ function payload(): RegionSavePayload {
   };
 }
 async function submit() {
+  const stamp = accessGeneration();
   if (!(await formRef.value?.validate().catch(() => false))) return;
+  if (
+    !dialogVisible.value ||
+    submitting.value ||
+    !(activeId.value ? canEdit.value : canCreate.value)
+  )
+    return;
+  if (stamp !== accessGeneration()) return;
   submitting.value = true;
   try {
     if (activeId.value) await props.client.updateRegion(activeId.value, payload());
@@ -353,9 +363,11 @@ async function toggle(region: SystemRegion, enabled: boolean) {
 }
 async function remove(region: SystemRegion) {
   try {
+    const stamp = accessGeneration();
     await ElMessageBox.confirm(`确认删除区域「${region.regionName}」？`, "删除确认", {
       type: "warning",
     });
+    if (stamp !== accessGeneration() || !canDelete.value) return;
     await props.client.deleteRegion(region.id);
     ElMessage.success("区域已删除");
     await load();
@@ -364,4 +376,9 @@ async function remove(region: SystemRegion) {
       ElMessage.error(systemErrorMessage(error, "区域删除失败"));
   }
 }
+const overlayTarget = usePlatformOverlayTarget();
+const accessGeneration = watchSystemAccess(props, [canCreate, canEdit, canDelete], () => {
+  dialogVisible.value = false;
+  detailRequest.invalidate();
+});
 </script>

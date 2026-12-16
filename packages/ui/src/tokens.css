@@ -16,6 +16,8 @@
   --platform-color-text-muted: #667085;
   --platform-color-border: #dbe1ea;
   --platform-color-danger: #c9362b;
+  --platform-warning-text: #6c4c08;
+  --platform-warning-surface: #f7eac4;
   --platform-radius-sm: 6px;
   --platform-radius-md: 10px;
   --platform-system-radius-xl: 24px;
@@ -28,4 +30,95 @@
   --platform-space-4: 16px;
   --platform-space-6: 24px;
   --platform-space-8: 32px;
+}
+
+.platform-theme {
+  --platform-color-primary: #2463eb;
+  color-scheme: light;
+  color: var(--platform-color-text);
+  --platform-color-primary-soft: color-mix(
+    in srgb,
+    var(--platform-color-primary) 11%,
+    var(--platform-color-surface)
+  );
+  --platform-color-primary-hover: color-mix(
+    in srgb,
+    var(--platform-color-primary) 85%,
+    var(--platform-color-text)
+  );
+  --platform-system-page-background: var(--platform-management-background);
+  --platform-system-card-background: var(--platform-color-surface);
+  --platform-system-hero-background: linear-gradient(
+    110deg,
+    var(--platform-color-primary-soft),
+    var(--platform-color-surface)
+  );
+  --platform-system-role-hero-background: var(--platform-system-hero-background);
+  --platform-system-table-header-background: var(--platform-color-surface-muted);
+  --platform-system-table-hover-background: var(--platform-color-primary-soft);
+  --platform-system-code-background: var(--platform-color-surface-muted);
+  --el-color-primary: var(--platform-color-primary);
+  --el-color-primary-dark-2: var(--platform-color-primary-hover);
+  --el-color-primary-light-3: color-mix(
+    in srgb,
+    var(--platform-color-primary) 70%,
+    var(--platform-color-surface)
+  );
+  --el-color-primary-light-5: color-mix(
+    in srgb,
+    var(--platform-color-primary) 50%,
+    var(--platform-color-surface)
+  );
+  --el-color-primary-light-7: color-mix(
+    in srgb,
+    var(--platform-color-primary) 30%,
+    var(--platform-color-surface)
+  );
+  --el-color-primary-light-8: color-mix(
+    in srgb,
+    var(--platform-color-primary) 20%,
+    var(--platform-color-surface)
+  );
+  --el-color-primary-light-9: var(--platform-color-primary-soft);
+  --el-bg-color: var(--platform-color-surface);
+  --el-bg-color-overlay: var(--platform-color-surface);
+  --el-bg-color-page: var(--platform-management-background);
+  --el-text-color-primary: var(--platform-color-text);
+  --el-text-color-regular: var(--platform-color-text);
+  --el-text-color-secondary: var(--platform-color-text-muted);
+  --el-border-color: var(--platform-color-border);
+  --el-border-color-light: var(--platform-color-border);
+  --el-border-color-lighter: var(--platform-color-border);
+  --el-fill-color-blank: var(--platform-color-surface);
+  --el-fill-color: var(--platform-color-surface-muted);
+  --el-fill-color-light: var(--platform-color-surface-muted);
+  --el-fill-color-lighter: var(--platform-color-surface-muted);
+  --el-mask-color: color-mix(in srgb, var(--platform-color-surface) 82%, transparent);
+}
+.platform-theme[data-scheme="dark"] {
+  color-scheme: dark;
+  --platform-color-primary: #709fff;
+  --platform-color-surface: #1c2534;
+  --platform-color-surface-muted: #263245;
+  --platform-management-background: #111926;
+  --platform-color-text: #edf2fc;
+  --platform-color-text-muted: #b3bed3;
+  --platform-color-border: #43516a;
+  --platform-color-danger: #ff8290;
+  --platform-warning-text: #ffdd91;
+  --platform-warning-surface: #473619;
+}
+.platform-theme[data-density="compact"] {
+  --platform-space-2: 6px;
+  --platform-space-3: 8px;
+  --platform-space-4: 12px;
+  --platform-space-6: 16px;
+  --platform-space-8: 24px;
+}
+.platform-theme :focus-visible {
+  outline: 2px solid var(--platform-color-primary);
+  outline-offset: 2px;
+}
+.platform-theme .el-dialog {
+  max-width: calc(100vw - 2 * var(--platform-space-4));
 }

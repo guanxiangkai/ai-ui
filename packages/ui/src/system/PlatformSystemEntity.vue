@@ -121,6 +121,7 @@
   </section>
 
   <el-dialog
+    :append-to="overlayTarget"
     v-model="dialogVisible"
     :title="activeId ? `编辑${props.config.entityName}` : `新增${props.config.entityName}`"
     width="680px"
@@ -165,6 +166,7 @@
 </template>
 
 <script setup lang="ts">
+import { usePlatformOverlayTarget } from "../theme.js";
 import { computed, onMounted, reactive, ref } from "vue";
 import type { FormInstance, FormRules } from "element-plus";
 import {
@@ -192,7 +194,7 @@ import type {
 import PlatformPager from "./PlatformPager.vue";
 import PlatformSystemField from "./PlatformSystemField.vue";
 import { useLatestRequest } from "../composables/useLatestRequest.js";
-import { hasSystemPermission, systemErrorMessage } from "./system-context";
+import { watchSystemAccess, hasSystemPermission, systemErrorMessage } from "./system-context";
 import type { SystemEntityConfig, SystemViewProps } from "./system-types";
 
 const props = withDefaults(
@@ -209,11 +211,11 @@ const props = withDefaults(
 
 const can = (suffix: string) =>
   hasSystemPermission(props, `${props.config.permissionPrefix}:${suffix}`);
-const canCreate = can("add");
-const canQuery = can("query");
-const canEdit = canQuery && can("edit");
-const canToggle = can("edit");
-const canDelete = can("delete");
+const canCreate = computed(() => can("add"));
+const canQuery = computed(() => can("query"));
+const canEdit = computed(() => canQuery.value && can("edit"));
+const canToggle = computed(() => can("edit"));
+const canDelete = computed(() => can("delete"));
 
 const listRequest = useLatestRequest();
 const detailRequest = useLatestRequest();
@@ -390,10 +392,18 @@ async function openEdit(entity: SystemEntity) {
 }
 
 async function submit() {
+  const stamp = accessGeneration();
   if (!formRef.value || !(await formRef.value.validate().catch(() => false))) {
     return;
   }
 
+  if (
+    !dialogVisible.value ||
+    submitting.value ||
+    !(activeId.value ? canEdit.value : canCreate.value)
+  )
+    return;
+  if (stamp !== accessGeneration()) return;
   submitting.value = true;
   try {
     const payload = Object.fromEntries(
@@ -442,6 +452,7 @@ async function changeEnabled(entity: SystemEntity, enabled: boolean) {
 async function remove(entity: SystemEntity) {
   const label = displayValue(entity, props.config.primaryLabelKey);
   try {
+    const stamp = accessGeneration();
     await ElMessageBox.confirm(
       `确认删除${props.config.entityName}“${label}”？存在业务引用时后端将拒绝删除。`,
       `删除${props.config.entityName}`,
@@ -451,6 +462,7 @@ async function remove(entity: SystemEntity) {
         cancelButtonText: "取消",
       },
     );
+    if (stamp !== accessGeneration() || !canDelete.value) return;
     await props.client.deleteEntity(props.config.basePath, entity.id);
     ElMessage.success(`${props.config.entityName}已删除`);
     if (page.records.length === 1 && Number(query.pageNum) > 1) {
@@ -463,4 +475,14 @@ async function remove(entity: SystemEntity) {
     }
   }
 }
+const overlayTarget = usePlatformOverlayTarget();
+const accessGeneration = watchSystemAccess(
+  props,
+  [canCreate, canQuery, canEdit, canToggle, canDelete],
+  () => {
+    dialogVisible.value = false;
+    detailRequest.invalidate();
+    optionsRequest.invalidate();
+  },
+);
 </script>

@@ -22,13 +22,20 @@ AI UI 是面向通用 AI 应用的前端基础组件库。仓库采用 pnpm mono
 `LatestRequestPolicy` 的“最后发起者获胜”规则；客户端侧则以 `PlatformRequestClient`
 作为传输适配接口，由 `PlatformClientFactory` 统一创建认证、系统、Agent 和调度外观。
 
+## 按需接入
+
+登录页从 @guanxiangkai/ui/base 引入组件，同时加载 @guanxiangkai/ui/base.css。
+管理页面按路由选择 system、agent、scheduler 子入口和同名样式，完整应用可使用根入口和 style.css。
+详见 [界面与主题](packages/ui/README.md) 和 [身份及权限](packages/vue-platform/README.md)。
+权限按完整操作或显式通配符授予。切换身份或租户时同步更新上下文标识，避免保留旧请求和页面数据。
+
 ## 技术基线
 
-- Node.js 26.13.1 LTS
-- pnpm 12.21.0
+- Node.js 26.15.0 LTS
+- pnpm 12.29.0
 - TypeScript 7.0.2（根工具链及纯 TS 包）；Vue UI 包使用 TypeScript 6.0.3 编译器 API
 - Vue 3.5、Pinia 4、Vue Router 5
-- Vite+ 1.7.0（Vite 8.3、Vitest 5.1、Oxlint、Oxfmt、tsdown、Vite Task）
+- Vite+ 1.10.0（Vite 8.4、Vitest 5.1、Oxlint、Oxfmt、tsdown、Vite Task）
 - Element Plus 2.14
 
 所有版本均锁定在 workspace catalog、根目录和各软件包的 `package.json` 中。pnpm 使用严格的

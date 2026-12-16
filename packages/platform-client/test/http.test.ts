@@ -648,3 +648,95 @@ describe("PlatformHttpClient", () => {
     });
   });
 });
+
+describe("显式请求权限", () => {
+  const requiredPermission = "reports:edit";
+  const denied = { code: "PERMISSION_DENIED", status: 0 };
+  it("产品策略无法为缺失权限的身份放行，未提供上下文时也拒绝", async () => {
+    const fetch = vi.fn<typeof globalThis.fetch>();
+    const allow = vi.fn(() => true);
+    for (const getPermissionContext of [() => null, () => ({ permissions: ["reports:read"] })]) {
+      const client = new PlatformHttpClient({
+        baseUrl: "/api",
+        fetch,
+        getPermissionContext,
+        permissionPolicy: allow,
+      });
+      await expect(client.request("/reports", { requiredPermission })).rejects.toMatchObject(
+        denied,
+      );
+    }
+    expect(allow).not.toHaveBeenCalled();
+    expect(fetch).not.toHaveBeenCalled();
+  });
+  it("附加策略可拒绝管理员，策略出错时拒绝请求", async () => {
+    const fetch = vi.fn<typeof globalThis.fetch>();
+    for (const permissionPolicy of [
+      () => false,
+      () => {
+        throw new Error("policy");
+      },
+    ]) {
+      const http = new PlatformHttpClient({
+        baseUrl: "/api",
+        fetch,
+        getPermissionContext: () => ({ permissions: [], superAdmin: true }),
+        permissionPolicy,
+      });
+      await expect(http.request("/reports", { requiredPermission })).rejects.toMatchObject(denied);
+    }
+    expect(fetch).not.toHaveBeenCalled();
+  });
+  it("转换等待期间同权限身份发生变化，不发送原身份的请求", async () => {
+    const fetch = vi.fn<typeof globalThis.fetch>();
+    let contextKey = 1;
+    const http = new PlatformHttpClient({
+      baseUrl: "/api",
+      fetch,
+      getPermissionContext: () => ({ permissions: ["reports:*"], contextKey }),
+      transformRequest: () => {
+        contextKey++;
+      },
+    });
+    await expect(http.request("/reports", { requiredPermission })).rejects.toMatchObject(denied);
+    expect(fetch).not.toHaveBeenCalled();
+  });
+  it("401 恢复后重新执行当前策略，禁止重放已撤权的请求", async () => {
+    let allowed = true;
+    const fetch = vi
+      .fn<typeof globalThis.fetch>()
+      .mockResolvedValue(new Response("{}", { status: 401 }));
+    const http = new PlatformHttpClient({
+      baseUrl: "/api",
+      fetch,
+      getPermissionContext: () => ({ permissions: ["reports:*"] }),
+      permissionPolicy: () => allowed,
+      onUnauthorized: () => {
+        allowed = false;
+        return true;
+      },
+    });
+    await expect(http.request("/reports", { requiredPermission })).rejects.toMatchObject(denied);
+    expect(fetch).toHaveBeenCalledOnce();
+  });
+  it("不附加策略时保留平台授权，策略可替换为只读模式", async () => {
+    const fetch = vi
+      .fn<typeof globalThis.fetch>()
+      .mockImplementation(async () => new Response(null, { status: 204 }));
+    const options = {
+      baseUrl: "/api",
+      fetch,
+      getPermissionContext: () => ({ permissions: ["reports:*"] }),
+    };
+    await new PlatformHttpClient(options).request("/reports", { requiredPermission });
+    const readOnly = new PlatformHttpClient({
+      ...options,
+      permissionPolicy: (p) => p.endsWith(":read"),
+    });
+    await readOnly.request("/reports", { requiredPermission: "reports:read" });
+    await expect(readOnly.request("/reports", { requiredPermission })).rejects.toMatchObject(
+      denied,
+    );
+    expect(fetch).toHaveBeenCalledTimes(2);
+  });
+});

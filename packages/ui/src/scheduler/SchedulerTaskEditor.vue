@@ -1,4 +1,6 @@
 <script setup lang="ts">
+import { PlatformSelect } from "../element-overlay.js";
+import { usePlatformOverlayTarget } from "../theme.js";
 import type {
   SchedulerApplication,
   SchedulerTask,
@@ -12,7 +14,6 @@ import {
   ElInput,
   ElInputNumber,
   ElMessage,
-  ElSelect,
   ElSwitch,
 } from "element-plus";
 import { computed, reactive, watch } from "vue";
@@ -155,10 +156,12 @@ function submit(): void {
   }
   emit("save", formInput());
 }
+const overlayTarget = usePlatformOverlayTarget();
 </script>
 
 <template>
   <ElDialog
+    :append-to="overlayTarget"
     :model-value="modelValue"
     :title="task === null ? '新建定时任务' : '编辑定时任务'"
     width="min(760px, 94vw)"
@@ -177,7 +180,7 @@ function submit(): void {
         />
       </ElFormItem>
       <ElFormItem label="所属应用" required>
-        <ElSelect
+        <PlatformSelect
           v-model="form.applicationCode"
           :disabled="task !== null"
           @change="applicationChanged"
@@ -189,10 +192,10 @@ function submit(): void {
             :value="application.code"
             :disabled="application.handlers.length === 0"
           />
-        </ElSelect>
+        </PlatformSelect>
       </ElFormItem>
       <ElFormItem label="业务处理器" required>
-        <ElSelect v-model="form.processorInfo">
+        <PlatformSelect v-model="form.processorInfo">
           <SchedulerOption
             v-for="handler in selectedApplication?.handlers ?? []"
             :key="handler.processorInfo"
@@ -202,14 +205,14 @@ function submit(): void {
             <span>{{ handler.displayName }}</span>
             <small class="platform-scheduler-form__option">{{ handler.description }}</small>
           </SchedulerOption>
-        </ElSelect>
+        </PlatformSelect>
       </ElFormItem>
       <ElFormItem label="调度类型" required>
-        <ElSelect v-model="form.timeExpressionType">
+        <PlatformSelect v-model="form.timeExpressionType">
           <SchedulerOption label="Cron 表达式" value="CRON" />
           <SchedulerOption label="固定频率" value="FIXED_RATE" />
           <SchedulerOption label="固定延迟" value="FIXED_DELAY" />
-        </ElSelect>
+        </PlatformSelect>
       </ElFormItem>
       <ElFormItem label="时间表达式" required>
         <ElInput

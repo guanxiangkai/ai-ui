@@ -1,3 +1,4 @@
+import { hasPlatformPermission } from "./auth.js";
 import { PLATFORM_API_CODES, PLATFORM_HTTP_STATUS } from "./constants.js";
 import { PlatformError } from "./error.js";
 import { addAccessTokenToJsonBody, addAccessTokenToQuery, assertAccessToken } from "./token.js";
@@ -267,6 +268,23 @@ export class PlatformHttpClient implements PlatformRequestClient {
     };
   }
 
+  private requirePermission(required: string | undefined): string | number | undefined {
+    if (required === undefined) return;
+    const context = this.options.getPermissionContext?.();
+    if (
+      !context ||
+      !hasPlatformPermission(
+        context.permissions,
+        required,
+        context.superAdmin,
+        this.options.permissionPolicy,
+      )
+    ) {
+      throw new PlatformError("当前身份无权执行该操作", 0, "PERMISSION_DENIED", undefined);
+    }
+    return context.contextKey;
+  }
+
   /**
    * 发起一个类型化平台请求。
    *
@@ -293,26 +311,37 @@ export class PlatformHttpClient implements PlatformRequestClient {
       const responseType = requestOptions.responseType ?? "json";
       let hasRetriedAfterUnauthorized = false;
 
+      const requiredPermission = requestOptions.requiredPermission;
+      throwIfAborted(controller.signal);
+      const initialContext = this.requirePermission(requiredPermission);
+      const verifyAccess = () => {
+        throwIfAborted(controller.signal);
+        if (this.requirePermission(requiredPermission) !== initialContext)
+          throw new PlatformError("请求期间身份已切换", 0, "PERMISSION_DENIED", undefined);
+      };
       while (true) {
+        if (hasRetriedAfterUnauthorized) verifyAccess();
         const builtRequest = await this.buildRequest(path, requestOptions, controller.signal);
         const { url, init } = builtRequest;
-        throwIfAborted(controller.signal);
+        // 等待身份提供器、转换钩子或 401 恢复期间，身份与策略可能已改变。
+        verifyAccess();
         const response = await this.fetchImplementation(url, init);
-        throwIfAborted(controller.signal);
+        verifyAccess();
         let payload = await parseResponse(response, responseType);
+        verifyAccess();
         const responseContext = { path, url, response, responseType, payload };
         payload =
           (await awaitWithAbort(
             () => this.options.transformResponse?.(responseContext),
             controller.signal,
           )) ?? payload;
-        throwIfAborted(controller.signal);
+        verifyAccess();
         payload =
           (await awaitWithAbort(
             () => requestOptions.transformResponse?.({ ...responseContext, payload }),
             controller.signal,
           )) ?? payload;
-        throwIfAborted(controller.signal);
+        verifyAccess();
 
         if (!response.ok) {
           if (

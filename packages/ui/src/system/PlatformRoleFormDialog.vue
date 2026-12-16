@@ -1,5 +1,6 @@
 <template>
   <el-dialog
+    :append-to="overlayTarget"
     :model-value="modelValue"
     :title="roleId ? '编辑角色' : '新增角色'"
     width="620px"
@@ -85,6 +86,7 @@
 </template>
 
 <script setup lang="ts">
+import { usePlatformOverlayTarget } from "../theme.js";
 import { computed, reactive, ref, watch } from "vue";
 import type { FormInstance, FormRules } from "element-plus";
 import {
@@ -293,4 +295,5 @@ async function submit() {
     submitting.value = false;
   }
 }
+const overlayTarget = usePlatformOverlayTarget();
 </script>

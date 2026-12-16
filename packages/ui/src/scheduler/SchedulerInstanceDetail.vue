@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { usePlatformOverlayTarget } from "../theme.js";
 import type { SchedulerInstance, SchedulerTask } from "@guanxiangkai/platform-client";
 import { ElDrawer } from "element-plus";
 
@@ -31,6 +32,7 @@ const emit = defineEmits<{
   /** 用户切换执行记录页大小。 */
   "update:page-size": [pageSize: number];
 }>();
+const overlayTarget = usePlatformOverlayTarget();
 </script>
 
 <template>
@@ -47,6 +49,7 @@ const emit = defineEmits<{
     />
   </section>
   <ElDrawer
+    :append-to="overlayTarget"
     :model-value="drawerVisible"
     :title="`${task?.taskName ?? ''} · 执行记录`"
     size="min(920px, 96vw)"

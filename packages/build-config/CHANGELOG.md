@@ -1,5 +1,11 @@
 # @guanxiangkai/build-config
 
+## 0.6.0
+
+### Minor Changes
+
+- 新增多入口样式输出配置，支持按页面域组织独立样式文件。
+
 ## 0.5.0
 
 ### Minor Changes

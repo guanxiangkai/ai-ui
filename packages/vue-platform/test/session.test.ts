@@ -1,11 +1,14 @@
 import type { AuthSession, PlatformClient } from "@guanxiangkai/platform-client";
+import { createMemoryHistory, createRouter } from "vue-router";
 import { createPinia, setActivePinia } from "pinia";
-import { watch } from "vue";
+import { ref, watch } from "vue";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import {
   createMemorySessionStorage,
   createPlatformSessionStore,
+  createPermissionGuard,
+  usePlatformAccess,
   hasPermissions,
 } from "../src/index.js";
 
@@ -464,5 +467,90 @@ describe("hasPermissions", () => {
     expect(hasPermissions(session.permissions, ["file:read", "file:write"])).toBe(true);
     expect(hasPermissions(session.permissions, ["file:delete", "file:write"], "any")).toBe(true);
     expect(hasPermissions(session.permissions, ["file:delete"])).toBe(false);
+    expect(hasPermissions(["file:*"], ["file:read", "file:write"])).toBe(true);
+    expect(hasPermissions(["file"], ["file:read"])).toBe(false);
   });
+});
+
+describe("平台访问控制", () => {
+  it("在权限撤回、角色变化和退出时更新入口", () => {
+    const permissions = ref(["read"]);
+    const current = ref<AuthSession | null>({ ...session, permissions: permissions.value });
+    const access = usePlatformAccess(current);
+    const tabs = access.visible([{ permission: "read" }, { permission: "write" }]);
+    expect(tabs.value).toEqual([{ permission: "read" }]);
+    permissions.value.splice(0, 1);
+    expect(tabs.value).toHaveLength(0);
+    current.value = { ...session, superAdmin: true };
+    expect(tabs.value).toHaveLength(2);
+    current.value = null;
+    expect(access.can("read")).toBe(false);
+    expect(tabs.value).toHaveLength(0);
+  });
+  it("嵌套路由同时保留父级和子级要求，公开标记不能抹去上级权限", async () => {
+    const router = createRouter({
+      history: createMemoryHistory(),
+      routes: [
+        {
+          path: "/files",
+          component: {},
+          meta: { permissions: ["file:admin"] },
+          children: [
+            { path: "read", component: {}, meta: { public: true, permissions: ["file:read"] } },
+          ],
+        },
+      ],
+    });
+    const forbidden = vi.fn(() => false as const);
+    router.beforeEach(
+      createPermissionGuard({
+        getSession: () => session,
+        onUnauthenticated: () => false,
+        onForbidden: forbidden,
+      }),
+    );
+    await router.push("/files/read");
+    expect(forbidden).toHaveBeenCalledOnce();
+  });
+});
+
+it("路由和可见入口共享产品策略，管理员也受只读约束", async () => {
+  const current = ref<AuthSession | null>({ ...session, superAdmin: true });
+  const readonly = ref(true);
+  const policy = (permission: string) => !readonly.value || permission === "file:read";
+  const router = createRouter({
+    history: createMemoryHistory(),
+    routes: [
+      { path: "/edit", component: {}, meta: { permissions: ["file:write"] } },
+      {
+        path: "/read",
+        component: {},
+        meta: { permissions: ["file:write", "file:read"], permissionMode: "any" },
+      },
+    ],
+  });
+  const forbidden = vi.fn(() => false as const);
+  router.beforeEach(
+    createPermissionGuard({
+      getSession: () => current.value,
+      permissionPolicy: policy,
+      onForbidden: forbidden,
+      onUnauthenticated: () => false,
+    }),
+  );
+  const access = usePlatformAccess(current, policy);
+  const items = access.visible([{ permission: "file:read" }, { permission: "file:write" }]);
+  expect(items.value).toHaveLength(1);
+  await router.push("/read");
+  await router.push("/edit");
+  expect(forbidden).toHaveBeenCalledOnce();
+  expect(router.currentRoute.value.path).toBe("/read");
+  readonly.value = false;
+  expect(items.value).toHaveLength(2);
+  await router.push("/edit");
+  expect(router.currentRoute.value.path).toBe("/edit");
+  current.value = { ...session, permissions: [] };
+  expect(items.value).toHaveLength(0);
+  current.value = null;
+  expect(access.can("file:write")).toBe(false);
 });
