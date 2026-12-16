@@ -144,42 +144,54 @@ export interface AgentInvocationResult {
 
 /** 通用智能体页面依赖的客户端契约。 */
 export interface AgentClient {
-  definitions(query: {
-    page: number;
-    size: number;
-    keyword?: string;
-    providerType?: AgentProviderType;
-    publishState?: AgentPublishState;
-    enabled?: boolean;
-  }): Promise<AgentPage<AgentDefinition>>;
-  definition(id: string): Promise<AgentDefinition>;
+  definitions(
+    query: {
+      page: number;
+      size: number;
+      keyword?: string;
+      providerType?: AgentProviderType;
+      publishState?: AgentPublishState;
+      enabled?: boolean;
+    },
+    options?: { signal?: AbortSignal },
+  ): Promise<AgentPage<AgentDefinition>>;
+  definition(id: string, options?: { signal?: AbortSignal }): Promise<AgentDefinition>;
   create(input: AgentDefinitionInput): Promise<AgentDefinition>;
   update(id: string, input: AgentDefinitionInput): Promise<AgentDefinition>;
   changeEnabled(id: string, enabled: boolean): Promise<AgentDefinition>;
   test(id: string, input: AgentInvocationInput): Promise<AgentInvocationResult>;
   invoke(id: string, input: AgentInvocationInput): Promise<AgentInvocationResult>;
   delete(id: string): Promise<boolean>;
-  sessions(query: {
-    page: number;
-    size: number;
-    keyword?: string;
-    agentId?: string;
-    state?: AgentSessionState;
-  }): Promise<AgentPage<AgentSession>>;
-  session(id: string): Promise<AgentSession>;
-  invocations(query: {
-    page: number;
-    size: number;
-    keyword?: string;
-    agentId?: string;
-    state?: AgentInvocationState;
-  }): Promise<AgentPage<AgentInvocation>>;
-  voices(query: {
-    page: number;
-    size: number;
-    keyword?: string;
-    status?: string;
-  }): Promise<AgentPage<AgentVoiceRecord>>;
+  sessions(
+    query: {
+      page: number;
+      size: number;
+      keyword?: string;
+      agentId?: string;
+      state?: AgentSessionState;
+    },
+    options?: { signal?: AbortSignal },
+  ): Promise<AgentPage<AgentSession>>;
+  session(id: string, options?: { signal?: AbortSignal }): Promise<AgentSession>;
+  invocations(
+    query: {
+      page: number;
+      size: number;
+      keyword?: string;
+      agentId?: string;
+      state?: AgentInvocationState;
+    },
+    options?: { signal?: AbortSignal },
+  ): Promise<AgentPage<AgentInvocation>>;
+  voices(
+    query: {
+      page: number;
+      size: number;
+      keyword?: string;
+      status?: string;
+    },
+    options?: { signal?: AbortSignal },
+  ): Promise<AgentPage<AgentVoiceRecord>>;
 }
 
 /** 基于平台 HTTP 传输的通用智能体客户端。 */
@@ -192,12 +204,13 @@ export class PlatformAgentClient implements AgentClient {
 
   definitions(
     query: Parameters<AgentClient["definitions"]>[0],
+    options?: { signal?: AbortSignal },
   ): Promise<AgentPage<AgentDefinition>> {
-    return this.http.request(`${this.basePath}/definitions`, { query });
+    return this.http.request(`${this.basePath}/definitions`, { query, ...options });
   }
 
-  definition(id: string): Promise<AgentDefinition> {
-    return this.http.request(`${this.basePath}/definitions/${encodeURIComponent(id)}`);
+  definition(id: string, options?: { signal?: AbortSignal }): Promise<AgentDefinition> {
+    return this.http.request(`${this.basePath}/definitions/${encodeURIComponent(id)}`, options);
   }
 
   create(input: AgentDefinitionInput): Promise<AgentDefinition> {
@@ -240,21 +253,28 @@ export class PlatformAgentClient implements AgentClient {
     });
   }
 
-  sessions(query: Parameters<AgentClient["sessions"]>[0]): Promise<AgentPage<AgentSession>> {
-    return this.http.request(`${this.basePath}/sessions`, { query });
+  sessions(
+    query: Parameters<AgentClient["sessions"]>[0],
+    options?: { signal?: AbortSignal },
+  ): Promise<AgentPage<AgentSession>> {
+    return this.http.request(`${this.basePath}/sessions`, { query, ...options });
   }
 
-  session(id: string): Promise<AgentSession> {
-    return this.http.request(`${this.basePath}/sessions/${encodeURIComponent(id)}`);
+  session(id: string, options?: { signal?: AbortSignal }): Promise<AgentSession> {
+    return this.http.request(`${this.basePath}/sessions/${encodeURIComponent(id)}`, options);
   }
 
   invocations(
     query: Parameters<AgentClient["invocations"]>[0],
+    options?: { signal?: AbortSignal },
   ): Promise<AgentPage<AgentInvocation>> {
-    return this.http.request(`${this.basePath}/invocations`, { query });
+    return this.http.request(`${this.basePath}/invocations`, { query, ...options });
   }
 
-  voices(query: Parameters<AgentClient["voices"]>[0]): Promise<AgentPage<AgentVoiceRecord>> {
-    return this.http.request(`${this.basePath}/voices`, { query });
+  voices(
+    query: Parameters<AgentClient["voices"]>[0],
+    options?: { signal?: AbortSignal },
+  ): Promise<AgentPage<AgentVoiceRecord>> {
+    return this.http.request(`${this.basePath}/voices`, { query, ...options });
   }
 }

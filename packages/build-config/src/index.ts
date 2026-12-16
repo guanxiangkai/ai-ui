@@ -1,5 +1,5 @@
 import { defineConfig } from "vite-plus";
-import type { UserConfig } from "vite-plus";
+import type { Plugin, UserConfig } from "vite-plus";
 
 export { applicationSecurity } from "./security.js";
 export type { ApplicationSecurityOptions } from "./security.js";
@@ -57,4 +57,62 @@ export function createLibraryConfig(options: LibraryConfigOptions = {}) {
     fmt: {},
     ...(options.test === undefined ? {} : { test: options.test }),
   });
+}
+
+/** 单个库入口及其静态依赖。不包含动态导入，以免把延迟页面样式提前带进首屏。 */
+export interface LibraryStyleChunk {
+  /** 静态依赖的产物文件名。 */
+  imports: readonly string[];
+  /** 当前分块依赖的样式文件名，按原始层叠顺序排列。 */
+  styles: Iterable<string>;
+}
+
+/** 按依赖顺序收集指定入口的样式，去重并处理分块循环。 */
+export function collectLibraryStyles(
+  entry: string,
+  chunks: ReadonlyMap<string, LibraryStyleChunk>,
+): string[] {
+  const visited = new Set<string>();
+  const files = new Set<string>();
+  function visit(name: string): void {
+    const chunk = chunks.get(name);
+    if (!chunk || visited.has(name)) return;
+    visited.add(name);
+    for (const dep of chunk.imports) visit(dep);
+    for (const style of chunk.styles) files.add(style);
+  }
+  visit(entry);
+  return [...files];
+}
+
+/** 给开启 cssCodeSplit 的 Vite 多入口库生成独立的 styles/<入口>.css，保持资源 URL 相对于各原始样式文件。 */
+export function libraryStyleEntries(): Plugin {
+  return {
+    name: "platform:library-style-entries",
+    apply: "build",
+    enforce: "post",
+    generateBundle(_, bundle) {
+      const chunks = new Map<string, LibraryStyleChunk>();
+      const entries = new Map<string, string>();
+      for (const chunk of Object.values(bundle)) {
+        if (chunk.type !== "chunk") continue;
+        chunks.set(chunk.fileName, {
+          imports: chunk.imports,
+          styles: chunk.viteMetadata?.importedCss ?? [],
+        });
+        if (chunk.isEntry) entries.set(chunk.name, chunk.fileName);
+      }
+      for (const [name, file] of entries) {
+        if (!/^[a-z0-9_-]+$/iu.test(name))
+          throw new Error("库样式入口名只能包含字母、数字、横线和下划线");
+        const styles = collectLibraryStyles(file, chunks);
+        if (!styles.length) continue;
+        this.emitFile({
+          type: "asset",
+          fileName: "styles/" + name + ".css",
+          source: styles.map((style) => '@import "../' + style + '";').join("\n") + "\n",
+        });
+      }
+    },
+  };
 }

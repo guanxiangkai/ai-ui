@@ -156,6 +156,7 @@
   </section>
 
   <el-dialog
+    :append-to="overlayTarget"
     v-model="templateDialog"
     :title="templateId ? '编辑导入模板' : '新增导入模板'"
     width="760px"
@@ -227,6 +228,7 @@
   </el-dialog>
 
   <el-dialog
+    :append-to="overlayTarget"
     v-model="mappingDialog"
     :title="mappingId ? '编辑字段映射' : '新增字段映射'"
     width="680px"
@@ -278,6 +280,7 @@
 </template>
 
 <script setup lang="ts">
+import { usePlatformOverlayTarget } from "../theme.js";
 import { computed, onMounted, reactive, ref } from "vue";
 import type { FormInstance, FormRules } from "element-plus";
 import {
@@ -309,7 +312,7 @@ import type {
 } from "@guanxiangkai/platform-client";
 import PlatformPager from "./PlatformPager.vue";
 import { useLatestRequest } from "../composables/useLatestRequest.js";
-import { hasSystemPermission, systemErrorMessage } from "./system-context";
+import { watchSystemAccess, hasSystemPermission, systemErrorMessage } from "./system-context";
 import type { SystemViewProps } from "./system-types";
 
 const props = withDefaults(defineProps<SystemViewProps>(), {
@@ -572,7 +575,15 @@ function openMapping(item?: SystemImportMapping) {
   mappingDialog.value = true;
 }
 async function submitTemplate() {
+  const stamp = accessGeneration();
   if (!(await templateFormRef.value?.validate().catch(() => false))) return;
+  if (
+    !templateDialog.value ||
+    submitting.value ||
+    !(templateId.value ? canTemplateEdit.value : canTemplateAdd.value)
+  )
+    return;
+  if (stamp !== accessGeneration()) return;
   submitting.value = true;
   try {
     if (templateId.value)
@@ -588,8 +599,16 @@ async function submitTemplate() {
   }
 }
 async function submitMapping() {
+  const stamp = accessGeneration();
   if (!(await mappingFormRef.value?.validate().catch(() => false)) || !selectedTemplate.value)
     return;
+  if (
+    !mappingDialog.value ||
+    submitting.value ||
+    !(mappingId.value ? canMappingEdit.value : canMappingAdd.value)
+  )
+    return;
+  if (stamp !== accessGeneration()) return;
   submitting.value = true;
   try {
     if (mappingId.value) await props.client.updateImportMapping(mappingId.value, mappingPayload());
@@ -614,9 +633,11 @@ async function toggleTemplate(item: SystemImportTemplate, enabled: boolean) {
 }
 async function removeTemplate(item: SystemImportTemplate) {
   try {
+    const stamp = accessGeneration();
     await ElMessageBox.confirm(`确认删除模板「${item.templateName}」？`, "删除确认", {
       type: "warning",
     });
+    if (stamp !== accessGeneration() || !canTemplateDelete.value) return;
     await props.client.deleteImportTemplate(item.id);
     await loadTemplates();
   } catch (error) {
@@ -626,9 +647,11 @@ async function removeTemplate(item: SystemImportTemplate) {
 }
 async function removeMapping(item: SystemImportMapping) {
   try {
+    const stamp = accessGeneration();
     await ElMessageBox.confirm(`确认删除字段映射「${item.field}」？`, "删除确认", {
       type: "warning",
     });
+    if (stamp !== accessGeneration() || !canMappingDelete.value) return;
     await props.client.deleteImportMapping(item.id);
     if (selectedTemplate.value) await selectTemplate(selectedTemplate.value);
   } catch (error) {
@@ -636,4 +659,22 @@ async function removeMapping(item: SystemImportMapping) {
       ElMessage.error(systemErrorMessage(error, "映射删除失败"));
   }
 }
+const overlayTarget = usePlatformOverlayTarget();
+const accessGeneration = watchSystemAccess(
+  props,
+  [
+    canTemplateAdd,
+    canTemplateEdit,
+    canTemplateDelete,
+    canMappingAdd,
+    canMappingEdit,
+    canMappingDelete,
+  ],
+  () => {
+    templateDialog.value = false;
+    mappingDialog.value = false;
+    mappingRequest.invalidate();
+    templateDetailRequest.invalidate();
+  },
+);
 </script>

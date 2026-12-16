@@ -50,7 +50,7 @@
   gap: 5px;
   min-width: 0;
   padding: 14px;
-  border: 1px solid rgba(49, 95, 148, 0.12);
+  border: 1px solid var(--platform-color-border);
   border-radius: 12px;
   background: var(--platform-system-card-background);
 }
@@ -65,7 +65,7 @@
 }
 
 .role-stat-grid strong {
-  color: #315f94;
+  color: var(--platform-color-primary);
   font-size: 28px;
 }
 
@@ -144,12 +144,12 @@
   min-height: 260px;
   --el-table-header-bg-color: var(--platform-system-table-header-background);
   --el-table-row-hover-bg-color: var(--platform-system-table-hover-background);
-  --el-table-border-color: rgba(35, 79, 47, 0.08);
+  --el-table-border-color: var(--platform-color-border);
 }
 
 .role-table-panel code {
   padding: 4px 7px;
-  color: #315f94;
+  color: var(--platform-color-primary);
   border-radius: 6px;
   background: var(--platform-system-code-background);
   font-family: var(--platform-font-mono, monospace);
@@ -164,9 +164,9 @@
 
 .role-name-cell span {
   padding: 2px 6px;
-  color: #6c4c08;
+  color: var(--platform-warning-text);
   border-radius: 999px;
-  background: #f7eac4;
+  background: var(--platform-warning-surface);
   font-size: 10px;
   font-weight: 800;
 }

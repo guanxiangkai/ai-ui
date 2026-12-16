@@ -1,4 +1,6 @@
 <script setup lang="ts">
+import { PlatformSelect } from "./element-overlay.js";
+import { hasPlatformPermission } from "@guanxiangkai/platform-client";
 import type {
   AgentDefinition,
   AgentInvocation,
@@ -9,9 +11,10 @@ import type {
   AgentSessionState,
   AgentVoiceRecord,
 } from "@guanxiangkai/platform-client";
-import { ElButton, ElInput, ElMessage, ElMessageBox, ElPagination, ElSelect } from "element-plus";
-import { computed, onMounted, ref } from "vue";
+import { ElButton, ElInput, ElMessage, ElMessageBox, ElPagination } from "element-plus";
+import { onMounted, computed, ref, watch, onScopeDispose } from "vue";
 
+import PlatformQueryState from "./PlatformQueryState.vue";
 import AgentDefinitionDialog from "./agent/AgentDefinitionDialog.vue";
 import AgentDefinitionTable from "./agent/AgentDefinitionTable.vue";
 import AgentInvocationTable from "./agent/AgentInvocationTable.vue";
@@ -73,14 +76,37 @@ const sessionVisible = ref(false);
 const selectedSession = ref<AgentSession | null>(null);
 
 function can(permission: string): boolean {
-  return props.superAdmin || props.permissions.includes(permission);
+  return hasPlatformPermission(
+    props.permissions,
+    permission,
+    props.superAdmin,
+    props.permissionPolicy,
+  );
 }
 
 const availableTabs = computed(() => tabs.filter((tab) => can(tab.permission)));
 
+const failure = ref("");
+const hasAccess = computed(() => availableTabs.value.some((tab) => tab.value === activeTab.value));
+const filtered = computed(() =>
+  Boolean(
+    keyword.value.trim() ||
+    providerType.value ||
+    publishState.value ||
+    sessionState.value ||
+    invocationState.value ||
+    voiceStatus.value,
+  ),
+);
+const revision = ref(0);
+onScopeDispose(() => {
+  revision.value++;
+});
 async function load(): Promise<void> {
+  if (!hasAccess.value) return;
+  failure.value = "";
   await latestRequest.run(
-    async () => {
+    async (signal) => {
       if (activeTab.value === "definitions") {
         const query: Parameters<typeof props.client.definitions>[0] = {
           page: page.value,
@@ -89,7 +115,10 @@ async function load(): Promise<void> {
         if (keyword.value.trim()) query.keyword = keyword.value.trim();
         if (providerType.value) query.providerType = providerType.value;
         if (publishState.value) query.publishState = publishState.value;
-        return { tab: "definitions" as const, page: await props.client.definitions(query) };
+        return {
+          tab: "definitions" as const,
+          page: await props.client.definitions(query, { signal }),
+        };
       }
       if (activeTab.value === "sessions") {
         const query: Parameters<typeof props.client.sessions>[0] = {
@@ -98,7 +127,7 @@ async function load(): Promise<void> {
         };
         if (keyword.value.trim()) query.keyword = keyword.value.trim();
         if (sessionState.value) query.state = sessionState.value;
-        return { tab: "sessions" as const, page: await props.client.sessions(query) };
+        return { tab: "sessions" as const, page: await props.client.sessions(query, { signal }) };
       }
       if (activeTab.value === "invocations") {
         const query: Parameters<typeof props.client.invocations>[0] = {
@@ -107,7 +136,10 @@ async function load(): Promise<void> {
         };
         if (keyword.value.trim()) query.keyword = keyword.value.trim();
         if (invocationState.value) query.state = invocationState.value;
-        return { tab: "invocations" as const, page: await props.client.invocations(query) };
+        return {
+          tab: "invocations" as const,
+          page: await props.client.invocations(query, { signal }),
+        };
       }
       const query: Parameters<typeof props.client.voices>[0] = {
         page: page.value,
@@ -115,7 +147,7 @@ async function load(): Promise<void> {
       };
       if (keyword.value.trim()) query.keyword = keyword.value.trim();
       if (voiceStatus.value) query.status = voiceStatus.value;
-      return { tab: "voices" as const, page: await props.client.voices(query) };
+      return { tab: "voices" as const, page: await props.client.voices(query, { signal }) };
     },
     {
       onSuccess: (result) => {
@@ -136,7 +168,7 @@ async function load(): Promise<void> {
         }
       },
       onError: (error) => {
-        ElMessage.error(errorMessage(error, "智能体数据加载失败"));
+        failure.value = errorMessage(error, "智能体数据加载失败");
       },
     },
   );
@@ -147,11 +179,19 @@ function search(): void {
   void load();
 }
 
+function resetFilters(): void {
+  providerType.value = "";
+  publishState.value = "";
+  sessionState.value = "";
+  invocationState.value = "";
+  voiceStatus.value = "";
+  keyword.value = "";
+  search();
+}
 function switchTab(): void {
   page.value = 1;
-  keyword.value = "";
   total.value = 0;
-  void load();
+  resetFilters();
 }
 
 function openCreate(): void {
@@ -170,30 +210,38 @@ async function handleSaved(definition: AgentDefinition): Promise<void> {
 }
 
 async function changeEnabled(definition: AgentDefinition, value: unknown): Promise<void> {
+  const stamp = revision.value;
+  if (!can("agent:definition:edit")) return;
   const enabled = value === true;
   try {
     const updated = await props.client.changeEnabled(definition.id, enabled);
+    if (stamp !== revision.value) return;
     const target = definitions.value.find((item) => item.id === definition.id);
     if (target) Object.assign(target, updated);
     emit("change", updated);
   } catch (error: unknown) {
+    if (stamp !== revision.value) return;
     ElMessage.error(errorMessage(error, "智能体状态修改失败"));
   }
 }
 
 async function remove(definition: AgentDefinition): Promise<void> {
+  const stamp = revision.value;
   try {
     await ElMessageBox.confirm(`确认删除“${definition.agentName}”吗？`, "删除智能体", {
       type: "warning",
       confirmButtonText: "删除",
       cancelButtonText: "取消",
     });
+    if (stamp !== revision.value || !can("agent:definition:delete")) return;
     await props.client.delete(definition.id);
+    if (stamp !== revision.value) return;
     ElMessage.success("智能体已删除");
     emit("change", null);
     await load();
   } catch (error: unknown) {
     if (error === "cancel" || error === "close") return;
+    if (stamp !== revision.value) return;
     ElMessage.error(errorMessage(error, "智能体删除失败"));
   }
 }
@@ -213,10 +261,38 @@ function errorMessage(error: unknown, fallback: string): string {
 }
 
 onMounted(() => {
-  if (!availableTabs.value.some((tab) => tab.value === activeTab.value)) {
-    activeTab.value = availableTabs.value[0]?.value ?? props.initialTab;
-  }
-  if (availableTabs.value.length > 0) void load();
+  watch(
+    [
+      () => props.client,
+      () => props.contextKey,
+      () => props.superAdmin,
+      () =>
+        [
+          "agent:definition:add",
+          "agent:definition:edit",
+          "agent:definition:delete",
+          ...tabs.map((tab) => tab.permission),
+          "agent:definition:test",
+        ]
+          .map(can)
+          .join(","),
+      () => JSON.stringify([...props.permissions].sort()),
+    ],
+    () => {
+      revision.value++;
+      latestRequest.invalidate();
+      editorVisible.value = testVisible.value = sessionVisible.value = false;
+      editingDefinition.value = testingDefinition.value = selectedSession.value = null;
+      definitions.value = [];
+      sessions.value = [];
+      invocations.value = [];
+      voices.value = [];
+      failure.value = "";
+      if (!hasAccess.value) activeTab.value = availableTabs.value[0]?.value ?? props.initialTab;
+      switchTab();
+    },
+    { immediate: true },
+  );
 });
 </script>
 
@@ -228,7 +304,7 @@ onMounted(() => {
         <h1>{{ title }}</h1>
         <p>{{ description }}</p>
       </div>
-      <div class="platform-management-page__actions">
+      <div v-if="hasAccess" class="platform-management-page__actions">
         <ElButton @click="load">刷新</ElButton>
         <ElButton
           v-if="activeTab === 'definitions' && can('agent:definition:add')"
@@ -240,143 +316,168 @@ onMounted(() => {
       </div>
     </header>
 
-    <nav class="platform-agent__tabs" aria-label="智能体管理分类">
-      <button
-        v-for="tab in availableTabs"
-        :key="tab.value"
-        type="button"
-        :class="{ 'is-active': activeTab === tab.value }"
-        @click="
-          activeTab = tab.value;
-          switchTab();
-        "
-      >
-        {{ tab.label }}
-      </button>
-    </nav>
+    <PlatformQueryState v-if="!hasAccess" :loading="false" forbidden />
+    <template v-else>
+      <nav class="platform-agent__tabs" aria-label="智能体管理分类">
+        <button
+          v-for="tab in availableTabs"
+          :key="tab.value"
+          :aria-pressed="activeTab === tab.value"
+          type="button"
+          :class="{ 'is-active': activeTab === tab.value }"
+          @click="
+            activeTab = tab.value;
+            switchTab();
+          "
+        >
+          {{ tab.label }}
+        </button>
+      </nav>
 
-    <div class="platform-management-toolbar platform-agent__toolbar">
-      <ElInput
-        v-model="keyword"
-        clearable
-        placeholder="按名称、编码或记录内容查询"
-        @keyup.enter="search"
+      <div class="platform-management-toolbar platform-agent__toolbar">
+        <ElInput
+          v-model="keyword"
+          aria-label="搜索智能体或记录"
+          clearable
+          placeholder="按名称、编码或记录内容查询"
+          @keyup.enter="search"
+        />
+        <PlatformSelect
+          v-if="activeTab === 'definitions'"
+          v-model="providerType"
+          aria-label="全部提供方"
+          clearable
+        >
+          <AgentOption label="OpenAI 兼容" value="OPENAI_COMPATIBLE" />
+          <AgentOption label="Dify" value="DIFY" />
+        </PlatformSelect>
+        <PlatformSelect
+          v-if="activeTab === 'definitions'"
+          v-model="publishState"
+          aria-label="全部发布状态"
+          clearable
+        >
+          <AgentOption label="草稿" value="DRAFT" />
+          <AgentOption label="已发布" value="PUBLISHED" />
+        </PlatformSelect>
+        <PlatformSelect
+          v-if="activeTab === 'sessions'"
+          v-model="sessionState"
+          aria-label="全部会话状态"
+          clearable
+        >
+          <AgentOption label="进行中" value="ACTIVE" />
+          <AgentOption label="已结束" value="COMPLETED" />
+          <AgentOption label="失败" value="FAILED" />
+        </PlatformSelect>
+        <PlatformSelect
+          v-if="activeTab === 'invocations'"
+          v-model="invocationState"
+          aria-label="全部调用状态"
+          clearable
+        >
+          <AgentOption label="运行中" value="RUNNING" />
+          <AgentOption label="成功" value="SUCCEEDED" />
+          <AgentOption label="失败" value="FAILED" />
+        </PlatformSelect>
+        <PlatformSelect
+          v-if="activeTab === 'voices'"
+          v-model="voiceStatus"
+          aria-label="全部转写状态"
+          clearable
+        >
+          <AgentOption label="运行中" value="RUNNING" />
+          <AgentOption label="成功" value="SUCCEEDED" />
+          <AgentOption label="待复核" value="NEED_REVIEW" />
+          <AgentOption label="失败" value="FAILED" />
+        </PlatformSelect>
+        <ElButton type="primary" @click="search">查询</ElButton>
+      </div>
+
+      <PlatformQueryState
+        :loading="loading"
+        :error="failure"
+        :empty="total === 0"
+        :resettable="filtered"
+        @retry="load"
+        @reset="resetFilters"
+      >
+        <AgentDefinitionTable
+          v-if="activeTab === 'definitions'"
+          :rows="definitions"
+          :loading="loading"
+          :can="can"
+          @edit="openEdit"
+          @test="openTest"
+          @remove="remove"
+          @change-enabled="changeEnabled"
+        />
+        <AgentSessionTable
+          v-else-if="activeTab === 'sessions'"
+          :rows="sessions"
+          :loading="loading"
+          @detail="openSession"
+        />
+        <AgentInvocationTable
+          v-else-if="activeTab === 'invocations'"
+          :rows="invocations"
+          :loading="loading"
+        />
+        <AgentVoiceTable v-else :rows="voices" :loading="loading" />
+      </PlatformQueryState>
+      <ElPagination
+        v-if="total > 0 && !failure"
+        v-model:current-page="page"
+        v-model:page-size="pageSize"
+        class="platform-management-pagination"
+        :page-sizes="[10, 20, 50, 100]"
+        :total="total"
+        background
+        layout="total, sizes, prev, pager, next"
+        @current-change="load"
+        @size-change="search"
       />
-      <ElSelect
-        v-if="activeTab === 'definitions'"
-        v-model="providerType"
-        aria-label="全部提供方"
-        clearable
-      >
-        <AgentOption label="OpenAI 兼容" value="OPENAI_COMPATIBLE" />
-        <AgentOption label="Dify" value="DIFY" />
-      </ElSelect>
-      <ElSelect
-        v-if="activeTab === 'definitions'"
-        v-model="publishState"
-        aria-label="全部发布状态"
-        clearable
-      >
-        <AgentOption label="草稿" value="DRAFT" />
-        <AgentOption label="已发布" value="PUBLISHED" />
-      </ElSelect>
-      <ElSelect
-        v-if="activeTab === 'sessions'"
-        v-model="sessionState"
-        aria-label="全部会话状态"
-        clearable
-      >
-        <AgentOption label="进行中" value="ACTIVE" />
-        <AgentOption label="已结束" value="COMPLETED" />
-        <AgentOption label="失败" value="FAILED" />
-      </ElSelect>
-      <ElSelect
-        v-if="activeTab === 'invocations'"
-        v-model="invocationState"
-        aria-label="全部调用状态"
-        clearable
-      >
-        <AgentOption label="运行中" value="RUNNING" />
-        <AgentOption label="成功" value="SUCCEEDED" />
-        <AgentOption label="失败" value="FAILED" />
-      </ElSelect>
-      <ElSelect
-        v-if="activeTab === 'voices'"
-        v-model="voiceStatus"
-        aria-label="全部转写状态"
-        clearable
-      >
-        <AgentOption label="运行中" value="RUNNING" />
-        <AgentOption label="成功" value="SUCCEEDED" />
-        <AgentOption label="待复核" value="NEED_REVIEW" />
-        <AgentOption label="失败" value="FAILED" />
-      </ElSelect>
-      <ElButton type="primary" @click="search">查询</ElButton>
-    </div>
 
-    <AgentDefinitionTable
-      v-if="activeTab === 'definitions'"
-      :rows="definitions"
-      :loading="loading"
-      :permissions="permissions"
-      :super-admin="superAdmin"
-      @edit="openEdit"
-      @test="openTest"
-      @remove="remove"
-      @change-enabled="changeEnabled"
-    />
-    <AgentSessionTable
-      v-else-if="activeTab === 'sessions'"
-      :rows="sessions"
-      :loading="loading"
-      @detail="openSession"
-    />
-    <AgentInvocationTable
-      v-else-if="activeTab === 'invocations'"
-      :rows="invocations"
-      :loading="loading"
-    />
-    <AgentVoiceTable v-else :rows="voices" :loading="loading" />
-
-    <ElPagination
-      v-model:current-page="page"
-      v-model:page-size="pageSize"
-      class="platform-management-pagination"
-      :page-sizes="[10, 20, 50, 100]"
-      :total="total"
-      background
-      layout="total, sizes, prev, pager, next"
-      @current-change="load"
-      @size-change="search"
-    />
-
-    <AgentDefinitionDialog
-      v-model="editorVisible"
-      :client="client"
-      :definition="editingDefinition"
-      @saved="handleSaved"
-    />
-    <AgentProtocolTestDialog
-      v-model="testVisible"
-      :client="client"
-      :definition="testingDefinition"
-    />
-    <AgentSessionDetailDialog
-      v-model="sessionVisible"
-      :client="client"
-      :session="selectedSession"
-    />
+      <AgentDefinitionDialog
+        :key="'AgentDefinitionDialog-' + revision"
+        v-model="editorVisible"
+        :client="client"
+        :definition="editingDefinition"
+        @saved="handleSaved"
+      />
+      <AgentProtocolTestDialog
+        :key="'AgentProtocolTestDialog-' + revision"
+        v-model="testVisible"
+        :client="client"
+        :definition="testingDefinition"
+      />
+      <AgentSessionDetailDialog
+        :key="'AgentSessionDetailDialog-' + revision"
+        v-model="sessionVisible"
+        :client="client"
+        :session="selectedSession"
+      />
+    </template>
   </section>
 </template>
 
 <style scoped>
 .platform-agent__toolbar {
-  grid-template-columns: minmax(260px, 1fr) minmax(150px, 190px) minmax(150px, 190px) auto;
+  display: flex;
+  flex-wrap: wrap;
+}
+.platform-agent__toolbar > :deep(.el-select) {
+  flex: 1 0 140px;
+}
+.platform-agent__toolbar > :deep(.el-input) {
+  flex: 2 0 min(260px, 100%);
 }
 
 .platform-agent__tabs {
   display: flex;
   gap: var(--platform-space-2);
+  overflow-x: auto;
+  margin-bottom: var(--platform-space-4);
   padding-bottom: var(--platform-space-4);
   border-bottom: 1px solid var(--platform-color-border);
 }
@@ -385,6 +486,9 @@ onMounted(() => {
   padding: var(--platform-space-2) var(--platform-space-4);
   color: var(--platform-color-text-muted);
   cursor: pointer;
+  flex: none;
+  font: inherit;
+  font-weight: 500;
   background: transparent;
   border: 0;
   border-radius: var(--platform-radius-sm);
@@ -393,12 +497,13 @@ onMounted(() => {
 .platform-agent__tabs button:hover,
 .platform-agent__tabs button.is-active {
   color: var(--platform-color-primary);
-  background: var(--platform-color-surface-muted);
+  background: var(--platform-color-primary-soft);
 }
 
-@media (max-width: 720px) {
+@media (max-width: 840px) {
   .platform-agent__toolbar {
-    grid-template-columns: 1fr;
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
   }
 }
 </style>

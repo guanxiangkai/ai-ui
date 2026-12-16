@@ -1,4 +1,8 @@
-import type { SystemClient, SystemLogKind } from "@guanxiangkai/platform-client";
+import type {
+  PlatformPermissionPolicy,
+  SystemClient,
+  SystemLogKind,
+} from "@guanxiangkai/platform-client";
 
 export type SystemFieldType = "text" | "number" | "textarea" | "datetime" | "tree";
 
@@ -63,6 +67,10 @@ export interface SystemLogConfig {
 
 export interface SystemViewProps {
   client: SystemClient;
+  /** 复用客户端切换身份时传入的非敏感上下文标识。 */
+  contextKey?: string | number | undefined;
   permissions?: readonly string[];
+  /** 页面共享的产品附加权限限制，不得授予当前会话未拥有的权限。 */
+  permissionPolicy?: PlatformPermissionPolicy | undefined;
   superAdmin?: boolean;
 }

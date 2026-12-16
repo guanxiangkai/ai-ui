@@ -1,5 +1,6 @@
 <script setup lang="ts">
-import { ElButton, ElInput, ElSelect } from "element-plus";
+import { PlatformSelect } from "../element-overlay.js";
+import { ElButton, ElInput } from "element-plus";
 
 import SchedulerOption from "./SchedulerOption.vue";
 
@@ -37,7 +38,7 @@ const emit = defineEmits<{
       @keyup.enter="emit('search')"
       @clear="emit('search')"
     />
-    <ElSelect
+    <PlatformSelect
       :model-value="enabled"
       aria-label="启用状态"
       @update:model-value="emit('update:enabled', $event)"
@@ -45,7 +46,7 @@ const emit = defineEmits<{
       <SchedulerOption label="全部状态" value="ALL" />
       <SchedulerOption label="已启用" value="ENABLED" />
       <SchedulerOption label="已停用" value="DISABLED" />
-    </ElSelect>
+    </PlatformSelect>
     <ElButton type="primary" plain @click="emit('search')">查询</ElButton>
   </div>
 </template>

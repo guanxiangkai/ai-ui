@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { hasPlatformPermission } from "@guanxiangkai/platform-client";
 import type {
   SchedulerApplication,
   SchedulerInstance,
@@ -6,8 +7,9 @@ import type {
   SchedulerTaskInput,
 } from "@guanxiangkai/platform-client";
 import { ElAlert, ElButton, ElMessage, ElMessageBox, ElPagination } from "element-plus";
-import { computed, onMounted, reactive, ref } from "vue";
+import { onMounted, onScopeDispose, computed, watch, reactive, ref } from "vue";
 
+import PlatformQueryState from "./PlatformQueryState.vue";
 import type { PlatformSchedulerProps } from "./component-types.js";
 import { useLatestRequest } from "./composables/useLatestRequest.js";
 import SchedulerInstanceDetail from "./scheduler/SchedulerInstanceDetail.vue";
@@ -32,9 +34,16 @@ const emit = defineEmits<{
   run: [task: SchedulerTask, instanceId: number];
 }>();
 
+const directoryRequest = useLatestRequest();
+const directoryError = ref("");
+const queryError = ref("");
 const taskRequest = useLatestRequest();
 const loading = taskRequest.loading;
 const saving = ref(false);
+let revision = 0;
+onScopeDispose(() => {
+  revision++;
+});
 const tasks = ref<SchedulerTask[]>([]);
 const applications = ref<SchedulerApplication[]>([]);
 const total = ref(0);
@@ -63,7 +72,12 @@ const showTaskRecords = computed(() => props.view !== "task-config");
 const isTaskRecordsOnly = computed(() => props.view === "task-records");
 
 function can(permission: string): boolean {
-  return props.superAdmin || props.permissions.includes(permission);
+  return hasPlatformPermission(
+    props.permissions,
+    permission,
+    props.superAdmin,
+    props.permissionPolicy,
+  );
 }
 
 function enabledQuery(): boolean | undefined {
@@ -77,7 +91,16 @@ function errorMessage(error: unknown, fallback: string): string {
 }
 
 async function loadApplications(): Promise<void> {
-  applications.value = await props.client.applications();
+  directoryError.value = "";
+  await directoryRequest.run((signal) => props.client.applications({ signal }), {
+    onSuccess: (list) => {
+      applications.value = list;
+    },
+    onError: (error) => {
+      applications.value = [];
+      directoryError.value = errorMessage(error, "应用目录加载失败");
+    },
+  });
 }
 
 async function loadTasks(): Promise<void> {
@@ -88,13 +111,14 @@ async function loadTasks(): Promise<void> {
   if (filters.keyword.trim().length > 0) query.keyword = filters.keyword.trim();
   const enabled = enabledQuery();
   if (enabled !== undefined) query.enabled = enabled;
+  queryError.value = "";
   await taskRequest.run((signal) => props.client.tasks(query, { signal }), {
     onSuccess: (result) => {
       tasks.value = result.records;
       total.value = result.total;
     },
     onError: (error) => {
-      ElMessage.error(errorMessage(error, "定时任务加载失败"));
+      queryError.value = errorMessage(error, "定时任务加载失败");
     },
   });
 }
@@ -127,12 +151,20 @@ function openEdit(task: SchedulerTask): void {
 }
 
 async function submit(input: SchedulerTaskInput): Promise<void> {
+  if (
+    saving.value ||
+    !editorVisible.value ||
+    !can(editingTask.value ? "scheduler:task:edit" : "scheduler:task:add")
+  )
+    return;
   saving.value = true;
+  const stamp = revision;
   try {
     const task =
       editingTask.value === null
         ? await props.client.create(input)
         : await props.client.update(editingTask.value.id, input);
+    if (stamp !== revision) return;
     editorVisible.value = false;
     ElMessage.success(
       task.syncState === "SYNCED" ? "任务已保存并同步" : "任务已保存，等待重新同步",
@@ -140,72 +172,89 @@ async function submit(input: SchedulerTaskInput): Promise<void> {
     emit("change", task);
     await loadTasks();
   } catch (error: unknown) {
+    if (stamp !== revision) return;
     ElMessage.error(errorMessage(error, "任务保存失败"));
   } finally {
-    saving.value = false;
+    if (stamp === revision) saving.value = false;
   }
 }
 
 async function changeEnabled(task: SchedulerTask, enabled: boolean): Promise<void> {
+  const stamp = revision;
   try {
     const updated = await props.client.changeEnabled(task.id, enabled);
+    if (stamp !== revision) return;
     Object.assign(task, updated);
     emit("change", updated);
     if (updated.syncState !== "SYNCED") {
       ElMessage.warning(updated.lastSyncMessage ?? "状态同步失败");
     }
   } catch (error: unknown) {
+    if (stamp !== revision) return;
     task.enabled = !enabled;
     ElMessage.error(errorMessage(error, "任务状态修改失败"));
   }
 }
 
 async function synchronize(task: SchedulerTask): Promise<void> {
+  const stamp = revision;
   try {
     const updated = await props.client.synchronize(task.id);
+    if (stamp !== revision) return;
     Object.assign(task, updated);
     emit("change", updated);
     if (updated.syncState === "SYNCED") ElMessage.success("任务已同步");
     else ElMessage.error(updated.lastSyncMessage ?? "任务同步失败");
   } catch (error: unknown) {
+    if (stamp !== revision) return;
     ElMessage.error(errorMessage(error, "任务同步失败"));
   }
 }
 
 async function runTask(task: SchedulerTask): Promise<void> {
+  const stamp = revision;
   try {
     await ElMessageBox.confirm(`确认立即执行“${task.taskName}”吗？`, "手工执行", {
       type: "warning",
       confirmButtonText: "执行",
       cancelButtonText: "取消",
     });
+    if (stamp !== revision || !can("scheduler:task:run")) return;
     const instanceId = await props.client.run(task.id);
+    if (stamp !== revision) return;
     ElMessage.success(`任务已触发，实例 ${instanceId}`);
     emit("run", task, instanceId);
   } catch (error: unknown) {
+    if (stamp !== revision) return;
     if (error === "cancel" || error === "close") return;
     ElMessage.error(errorMessage(error, "任务触发失败"));
   }
 }
 
 async function removeTask(task: SchedulerTask): Promise<void> {
+  const stamp = revision;
   try {
     await ElMessageBox.confirm(
       `删除“${task.taskName}”会同时删除调度引擎中的任务，是否继续？`,
       "删除定时任务",
       { type: "warning", confirmButtonText: "删除", cancelButtonText: "取消" },
     );
+    if (stamp !== revision || !can("scheduler:task:delete")) return;
     await props.client.delete(task.id);
+    if (stamp !== revision) return;
     ElMessage.success("任务已删除");
     emit("change", null);
     await loadTasks();
   } catch (error: unknown) {
+    if (stamp !== revision) return;
     if (error === "cancel" || error === "close") return;
     ElMessage.error(errorMessage(error, "任务删除失败"));
   }
 }
 
 async function openInstances(task: SchedulerTask): Promise<void> {
+  instances.value = [];
+  instanceTotal.value = 0;
   instanceTask.value = task;
   instancePage.value = 1;
   instanceDrawerVisible.value = !isTaskRecordsOnly.value;
@@ -253,7 +302,48 @@ function updateInstanceDrawerVisible(visible: boolean): void {
 }
 
 onMounted(() => {
-  void refresh();
+  watch(
+    [
+      () => props.client,
+      () => props.contextKey,
+      () => props.view,
+      () => props.superAdmin,
+      () =>
+        [
+          "scheduler:instance:list",
+          "scheduler:task:add",
+          "scheduler:task:delete",
+          "scheduler:task:run",
+          "scheduler:task:changeStatus",
+          "scheduler:task:edit",
+          "scheduler:task:sync",
+        ]
+          .map(can)
+          .join(","),
+      () => JSON.stringify([...props.permissions].sort()),
+    ],
+    () => {
+      revision++;
+      saving.value = false;
+      directoryRequest.invalidate();
+      taskRequest.invalidate();
+      instanceRequest.invalidate();
+      applications.value = [];
+      tasks.value = [];
+      instances.value = [];
+      directoryError.value = "";
+      editorVisible.value = false;
+      editingTask.value = null;
+      instanceTask.value = null;
+      instanceDrawerVisible.value = false;
+      instanceTotal.value = total.value = 0;
+      page.value = instancePage.value = 1;
+      filters.keyword = "";
+      filters.enabled = "ALL";
+      void refresh();
+    },
+    { immediate: true },
+  );
 });
 </script>
 
@@ -285,32 +375,40 @@ onMounted(() => {
       title="当前系统还没有登记可执行的业务处理器；可以查看已有任务，新增处理器后即可创建任务。"
       show-icon
     />
+    <PlatformQueryState
+      v-if="directoryError"
+      :error="directoryError"
+      :loading="false"
+      @retry="loadApplications"
+    />
     <SchedulerTaskFilters
       v-model:keyword="filters.keyword"
       v-model:enabled="filters.enabled"
       :records-only="isTaskRecordsOnly"
       @search="search"
     />
-    <SchedulerTaskConfiguration
-      v-if="showTaskConfiguration"
-      :tasks="tasks"
-      :loading="loading"
-      :show-task-records="showTaskRecords"
-      :can="can"
-      @change-enabled="changeEnabled"
-      @run="runTask"
-      @instances="openInstances"
-      @synchronize="synchronize"
-      @edit="openEdit"
-      @remove="removeTask"
-    />
-    <SchedulerTaskRecords
-      v-if="isTaskRecordsOnly"
-      :tasks="tasks"
-      :loading="loading"
-      :can="can"
-      @instances="openInstances"
-    />
+    <PlatformQueryState :loading="loading" :error="queryError" @retry="loadTasks">
+      <SchedulerTaskConfiguration
+        v-if="showTaskConfiguration"
+        :tasks="tasks"
+        :loading="loading"
+        :show-task-records="showTaskRecords"
+        :can="can"
+        @change-enabled="changeEnabled"
+        @run="runTask"
+        @instances="openInstances"
+        @synchronize="synchronize"
+        @edit="openEdit"
+        @remove="removeTask"
+      />
+      <SchedulerTaskRecords
+        v-if="isTaskRecordsOnly"
+        :tasks="tasks"
+        :loading="loading"
+        :can="can"
+        @instances="openInstances"
+      />
+    </PlatformQueryState>
     <SchedulerInstanceDetail
       :task="instanceTask"
       :drawer-visible="instanceDrawerVisible"
@@ -324,6 +422,7 @@ onMounted(() => {
       @update:page-size="changeInstancePageSize"
     />
     <ElPagination
+      v-if="!queryError"
       v-model:current-page="page"
       v-model:page-size="pageSize"
       class="platform-management-pagination"

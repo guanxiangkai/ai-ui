@@ -1,4 +1,6 @@
 <script setup lang="ts">
+import { PlatformSelect } from "../element-overlay.js";
+import { usePlatformOverlayTarget } from "../theme.js";
 import type {
   AgentClient,
   AgentDefinition,
@@ -14,10 +16,9 @@ import {
   ElInput,
   ElInputNumber,
   ElMessage,
-  ElSelect,
   ElSwitch,
 } from "element-plus";
-import { computed, ref, watch } from "vue";
+import { computed, ref, watch, onScopeDispose } from "vue";
 
 import { AgentSelectOption as AgentOption } from "./AgentSelectOption.js";
 
@@ -54,6 +55,10 @@ const visible = computed({
   set: (value: boolean) => emit("update:modelValue", value),
 });
 const saving = ref(false);
+let disposed = false;
+onScopeDispose(() => {
+  disposed = true;
+});
 const form = ref(emptyForm());
 
 function emptyForm(): AgentEditorForm {
@@ -145,6 +150,7 @@ function formInput(): AgentDefinitionInput {
 }
 
 async function submit(): Promise<void> {
+  if (saving.value) return;
   const validationError = validateForm();
   if (validationError) {
     ElMessage.warning(validationError);
@@ -155,10 +161,12 @@ async function submit(): Promise<void> {
     const definition = props.definition
       ? await props.client.update(props.definition.id, formInput())
       : await props.client.create(formInput());
+    if (disposed) return;
     visible.value = false;
     ElMessage.success(props.definition ? "智能体已更新" : "智能体已创建");
     emit("saved", definition);
   } catch (error: unknown) {
+    if (disposed) return;
     ElMessage.error(errorMessage(error, "智能体保存失败"));
   } finally {
     saving.value = false;
@@ -181,25 +189,31 @@ watch(
     if (props.modelValue) resetForm();
   },
 );
+const overlayTarget = usePlatformOverlayTarget();
 </script>
 
 <template>
-  <ElDialog v-model="visible" :title="definition ? '编辑智能体' : '新建智能体'" width="760px">
+  <ElDialog
+    :append-to="overlayTarget"
+    v-model="visible"
+    :title="definition ? '编辑智能体' : '新建智能体'"
+    width="760px"
+  >
     <ElForm label-position="top">
       <div class="agent-definition-dialog__grid">
         <ElFormItem label="智能体编码"><ElInput v-model="form.agentCode" /></ElFormItem>
         <ElFormItem label="智能体名称"><ElInput v-model="form.agentName" /></ElFormItem>
         <ElFormItem label="提供方协议">
-          <ElSelect v-model="form.providerType">
+          <PlatformSelect v-model="form.providerType">
             <AgentOption label="OpenAI 兼容" value="OPENAI_COMPATIBLE" />
             <AgentOption label="Dify" value="DIFY" />
-          </ElSelect>
+          </PlatformSelect>
         </ElFormItem>
         <ElFormItem label="调用模式">
-          <ElSelect v-model="form.invocationMode">
+          <PlatformSelect v-model="form.invocationMode">
             <AgentOption label="对话" value="CHAT" />
             <AgentOption label="工作流" value="WORKFLOW" />
-          </ElSelect>
+          </PlatformSelect>
         </ElFormItem>
         <ElFormItem class="agent-definition-dialog__wide" label="接入地址">
           <ElInput v-model="form.endpointUrl" placeholder="https://example.com/v1" />
@@ -217,10 +231,10 @@ watch(
           <ElInputNumber v-model="form.temperature" :min="0" :max="2" :step="0.1" />
         </ElFormItem>
         <ElFormItem label="发布状态">
-          <ElSelect v-model="form.publishState">
+          <PlatformSelect v-model="form.publishState">
             <AgentOption label="草稿" value="DRAFT" />
             <AgentOption label="已发布" value="PUBLISHED" />
-          </ElSelect>
+          </PlatformSelect>
         </ElFormItem>
         <ElFormItem class="agent-definition-dialog__wide" label="描述">
           <ElInput v-model="form.description" type="textarea" />

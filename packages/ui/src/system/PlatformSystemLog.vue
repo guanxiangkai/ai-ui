@@ -116,6 +116,7 @@
   </section>
 
   <el-drawer
+    :append-to="overlayTarget"
     v-model="detailVisible"
     :title="`${props.config.title}详情`"
     size="620px"
@@ -135,6 +136,7 @@
 </template>
 
 <script setup lang="ts">
+import { usePlatformOverlayTarget } from "../theme.js";
 import { computed, onMounted, reactive, ref } from "vue";
 import {
   ElAlert,
@@ -153,7 +155,7 @@ import {
 import { Delete, Refresh, Search } from "@element-plus/icons-vue";
 import type { QueryValue, SystemLogRecord, SystemPage } from "@guanxiangkai/platform-client";
 import PlatformPager from "./PlatformPager.vue";
-import { hasSystemPermission, systemErrorMessage } from "./system-context";
+import { watchSystemAccess, hasSystemPermission, systemErrorMessage } from "./system-context";
 import { useLatestRequest } from "../composables/useLatestRequest.js";
 import type { SystemLogConfig, SystemViewProps } from "./system-types";
 
@@ -170,8 +172,8 @@ const props = withDefaults(
   },
 );
 
-const canQuery = hasSystemPermission(props, "system:log:query");
-const canClear = hasSystemPermission(props, "system:log:clear");
+const canQuery = computed(() => hasSystemPermission(props, "system:log:query"));
+const canClear = computed(() => hasSystemPermission(props, "system:log:clear"));
 const listRequest = useLatestRequest();
 const detailRequest = useLatestRequest();
 const loading = listRequest.loading;
@@ -338,6 +340,7 @@ function closeDetail() {
 
 async function clearLogs() {
   try {
+    const stamp = accessGeneration();
     await ElMessageBox.confirm(
       `确认清理历史${props.config.title}？服务端会保留最近 30 天记录。`,
       `清理${props.config.title}`,
@@ -347,6 +350,7 @@ async function clearLogs() {
         cancelButtonText: "取消",
       },
     );
+    if (stamp !== accessGeneration() || !canClear.value) return;
     await props.client.clearLogs(props.config.kind);
     ElMessage.success(`历史${props.config.title}已清理`);
     query.pageNum = 1;
@@ -357,4 +361,9 @@ async function clearLogs() {
     }
   }
 }
+const overlayTarget = usePlatformOverlayTarget();
+const accessGeneration = watchSystemAccess(props, [canQuery, canClear], () => {
+  detailVisible.value = false;
+  detailRequest.invalidate();
+});
 </script>

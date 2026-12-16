@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { usePlatformOverlayTarget } from "../theme.js";
 import type { AgentClient, AgentSession } from "@guanxiangkai/platform-client";
 import { ElDescriptions, ElDescriptionsItem, ElDialog, ElEmpty, ElMessage } from "element-plus";
 import { computed, ref, watch } from "vue";
@@ -30,7 +31,7 @@ async function load(): Promise<void> {
     latestRequest.invalidate();
     return;
   }
-  await latestRequest.run(() => props.client.session(session.id), {
+  await latestRequest.run((signal) => props.client.session(session.id, { signal }), {
     onSuccess: (loaded) => {
       detail.value = loaded;
     },
@@ -47,10 +48,11 @@ function errorMessage(error: unknown, fallback: string): string {
 watch([() => props.modelValue, () => props.session?.id], () => {
   void load();
 });
+const overlayTarget = usePlatformOverlayTarget();
 </script>
 
 <template>
-  <ElDialog v-model="visible" title="会话详情" width="760px">
+  <ElDialog :append-to="overlayTarget" v-model="visible" title="会话详情" width="760px">
     <div v-loading="loading">
       <ElDescriptions v-if="detail" :column="2" border>
         <ElDescriptionsItem label="会话编码">{{ detail.sessionCode }}</ElDescriptionsItem>

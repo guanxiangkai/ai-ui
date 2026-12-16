@@ -5,7 +5,14 @@ import { PlatformSchedulerClient, type SchedulerClient } from "./scheduler.js";
 import { PlatformSystemClient, type SystemClient } from "./system.js";
 import type { PlatformClientOptions, PlatformRequestClient } from "./types.js";
 
-export type { AuthClient, AuthEndpointOptions, AuthSession, LoginRequest } from "./auth.js";
+export type {
+  PlatformPermissionPolicy,
+  PlatformPermissionContext,
+  AuthClient,
+  AuthEndpointOptions,
+  AuthSession,
+  LoginRequest,
+} from "./auth.js";
 export { PlatformAgentClient } from "./agent.js";
 export type {
   AgentClient,

@@ -1,3 +1,4 @@
+import { defineComponent, h, ref } from "vue";
 import { flushPromises, mount } from "@vue/test-utils";
 import { describe, expect, it, vi } from "vitest";
 import type { SystemClient, SystemRegion } from "@guanxiangkai/platform-client";
@@ -92,4 +93,72 @@ describe("PlatformSystemRegion", () => {
     expect(dialogInputs.some((input) => input.value === "旧简称")).toBe(false);
     wrapper.unmount();
   });
+});
+
+it.each(["切换身份", "产品撤权"])("校验等待期间%s，旧表单不能发起新增", async (reason) => {
+  const gate = deferred<boolean>();
+  const validate = vi.fn(() => gate.promise);
+  const form = defineComponent({
+    setup(_props, { expose }) {
+      expose({ validate });
+      return () => h("div", "表单校验中");
+    },
+  });
+  const client = {
+    getRegionTree: vi.fn().mockResolvedValue([]),
+    createRegion: vi.fn(),
+  } as unknown as SystemClient;
+  const writable = ref(true);
+  const wrapper = mount(PlatformSystemRegion, {
+    props: { client, contextKey: "a", superAdmin: true, permissionPolicy: () => writable.value },
+    attachTo: document.body,
+    global: { directives: { loading: () => undefined }, stubs: { ElForm: form } },
+  });
+  await flushPromises();
+  const trigger = wrapper.findAll("button").find((b) => b.text() === "新增顶级区域");
+  if (!trigger) throw new Error("缺少区域入口");
+  await trigger.trigger("click");
+  await flushPromises();
+  const save = Array.from(document.querySelectorAll<HTMLButtonElement>(".el-dialog button")).find(
+    (button) => button.textContent?.trim() === "保存",
+  );
+  if (!save) throw new Error("缺少保存入口");
+  save.click();
+  expect(validate).toHaveBeenCalledOnce();
+  if (reason === "切换身份") await wrapper.setProps({ contextKey: "b" });
+  else writable.value = false;
+  await flushPromises();
+  gate.resolve(true);
+  await flushPromises();
+  expect(client.createRegion).not.toHaveBeenCalled();
+  if (reason === "产品撤权") expect(trigger.attributes("disabled")).toBeDefined();
+  wrapper.unmount();
+});
+
+it("等待确认期间切换到同权限身份，不以新身份执行旧删除", async () => {
+  const client = {
+    getRegionTree: vi.fn().mockResolvedValue([region("a", "原区域")]),
+    deleteRegion: vi.fn(),
+  } as unknown as SystemClient;
+  const wrapper = mount(PlatformSystemRegion, {
+    props: { client, contextKey: 1, permissions: ["system:region:delete"] },
+    global: { directives: { loading: () => undefined } },
+  });
+  try {
+    await flushPromises();
+    const remove = wrapper.findAll("button").find((b) => b.text() === "删除");
+    if (!remove) throw new Error("缺少删除入口");
+    await remove.trigger("click");
+    await flushPromises();
+    const confirm = document.querySelector<HTMLButtonElement>(
+      ".el-message-box .el-button--primary",
+    );
+    if (!confirm) throw new Error("缺少确认入口");
+    await wrapper.setProps({ contextKey: 2 });
+    confirm.click();
+    await flushPromises();
+    expect(client.deleteRegion).not.toHaveBeenCalled();
+  } finally {
+    wrapper.unmount();
+  }
 });

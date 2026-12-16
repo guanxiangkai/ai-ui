@@ -3,11 +3,12 @@ import vue from "@vitejs/plugin-vue";
 import { defineConfig } from "vite-plus";
 import dts from "unplugin-dts/vite";
 
-import { createExternalMatcher } from "../build-config/src/index.js";
+import { createExternalMatcher, libraryStyleEntries } from "../build-config/src/index.js";
 
 export default defineConfig({
   plugins: [
     vue(),
+    libraryStyleEntries(),
     dts({
       processor: "vue",
       tsconfigPath: "./tsconfig.build.json",
@@ -21,11 +22,17 @@ export default defineConfig({
   build: {
     emptyOutDir: true,
     sourcemap: true,
+    cssCodeSplit: true,
     lib: {
-      entry: "src/index.ts",
+      entry: {
+        index: "src/index.ts",
+        base: "src/base.ts",
+        system: "src/system.ts",
+        agent: "src/agent.ts",
+        scheduler: "src/scheduler.ts",
+      },
       formats: ["es"],
-      fileName: "index",
-      cssFileName: "style",
+      fileName: (_format, name) => name + ".js",
     },
     rolldownOptions: {
       external: createExternalMatcher([

@@ -8,8 +8,7 @@ import { providerLabel, stateTag } from "./agent-view.js";
 const props = defineProps<{
   rows: readonly AgentDefinition[];
   loading: boolean;
-  permissions: readonly string[];
-  superAdmin: boolean;
+  can: (permission: string) => boolean;
 }>();
 
 const emit = defineEmits<{
@@ -18,10 +17,6 @@ const emit = defineEmits<{
   remove: [definition: AgentDefinition];
   "change-enabled": [definition: AgentDefinition, enabled: boolean];
 }>();
-
-function can(permission: string): boolean {
-  return props.superAdmin || props.permissions.includes(permission);
-}
 
 const tableRows = computed(() => [...props.rows]);
 

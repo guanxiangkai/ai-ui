@@ -123,7 +123,7 @@
                 @click="openRoles(asUser(row))"
                 >分配角色</el-button
               >
-              <el-dropdown
+              <PlatformDropdown
                 trigger="click"
                 @command="(command: string) => handleMore(command, asUser(row))"
               >
@@ -138,7 +138,7 @@
                     >
                   </el-dropdown-menu>
                 </template>
-              </el-dropdown>
+              </PlatformDropdown>
             </div>
           </template>
         </el-table-column>
@@ -157,6 +157,7 @@
   </section>
 
   <el-dialog
+    :append-to="overlayTarget"
     v-model="formVisible"
     :title="activeUser ? '编辑账户' : '新增账户'"
     width="720px"
@@ -272,6 +273,7 @@
   </el-dialog>
 
   <el-dialog
+    :append-to="overlayTarget"
     v-model="rolesVisible"
     title="分配账户角色"
     width="520px"
@@ -311,6 +313,8 @@
 </template>
 
 <script setup lang="ts">
+import { PlatformDropdown } from "../element-overlay.js";
+import { usePlatformOverlayTarget } from "../theme.js";
 import { computed, onMounted, reactive, ref } from "vue";
 import type { FormInstance, FormRules } from "element-plus";
 import {
@@ -318,7 +322,6 @@ import {
   ElButton,
   ElCheckbox,
   ElDialog,
-  ElDropdown,
   ElDropdownItem,
   ElDropdownMenu,
   ElEmpty,
@@ -344,7 +347,7 @@ import type {
   UserSummary,
 } from "@guanxiangkai/platform-client";
 import PlatformPager from "./PlatformPager.vue";
-import { hasSystemPermission, systemErrorMessage } from "./system-context";
+import { watchSystemAccess, hasSystemPermission, systemErrorMessage } from "./system-context";
 import { useLatestRequest } from "../composables/useLatestRequest.js";
 import type { SystemViewProps } from "./system-types";
 
@@ -371,15 +374,15 @@ const props = withDefaults(defineProps<SystemViewProps>(), {
   superAdmin: false,
 });
 const can = (permission: string) => hasSystemPermission(props, permission);
-const canCreate = can("system:user:add");
-const canQuery = can("system:user:query");
-const canEdit = canQuery && can("system:user:edit");
-const canDelete = can("system:user:delete");
-const canListRoles = can("system:role:list");
-const canListPosts = can("system:post:list");
-const canAssignInitialRole = can("system:user:assignRole") && canListRoles;
-const canAssignRole = canAssignInitialRole && canQuery;
-const canResetPassword = can("system:user:resetPwd");
+const canCreate = computed(() => can("system:user:add"));
+const canQuery = computed(() => can("system:user:query"));
+const canEdit = computed(() => canQuery.value && can("system:user:edit"));
+const canDelete = computed(() => can("system:user:delete"));
+const canListRoles = computed(() => can("system:role:list"));
+const canListPosts = computed(() => can("system:post:list"));
+const canAssignInitialRole = computed(() => can("system:user:assignRole") && canListRoles.value);
+const canAssignRole = computed(() => canAssignInitialRole.value && canQuery.value);
+const canResetPassword = computed(() => can("system:user:resetPwd"));
 
 const listRequest = useLatestRequest();
 const lookupsRequest = useLatestRequest();
@@ -456,10 +459,10 @@ async function loadLookups() {
   await lookupsRequest.run(
     () =>
       Promise.all([
-        canListRoles
+        canListRoles.value
           ? props.client.listEntities<RoleLookup>("/system/role", { pageNum: 1, pageSize: 100 })
           : Promise.resolve<SystemPage<RoleLookup>>({ records: [], total: 0 }),
-        canListPosts
+        canListPosts.value
           ? props.client.listEntities<PostLookup>("/system/post", { pageNum: 1, pageSize: 100 })
           : Promise.resolve<SystemPage<PostLookup>>({ records: [], total: 0 }),
       ]),
@@ -582,6 +585,7 @@ async function openEdit(user: UserSummary) {
 }
 
 async function submit() {
+  const stamp = accessGeneration();
   if (!formRef.value || !(await formRef.value.validate().catch(() => false))) {
     return;
   }
@@ -605,12 +609,19 @@ async function submit() {
     remark: optionalText(form.remark),
     ...(!user
       ? {
-          roleCodes: canAssignInitialRole ? [...form.roleCodes] : [],
-          postCodes: canListPosts ? [...form.postCodes] : [],
+          roleCodes: canAssignInitialRole.value ? [...form.roleCodes] : [],
+          postCodes: canListPosts.value ? [...form.postCodes] : [],
         }
       : {}),
   };
 
+  if (
+    !formVisible.value ||
+    submitting.value ||
+    !(activeUser.value ? canEdit.value : canCreate.value)
+  )
+    return;
+  if (stamp !== accessGeneration()) return;
   submitting.value = true;
   try {
     if (user) {
@@ -670,7 +681,7 @@ function closeRoles() {
 }
 
 async function saveRoles() {
-  if (!roleTarget.value) {
+  if (!rolesVisible.value || !canAssignRole.value || !roleTarget.value) {
     return;
   }
 
@@ -702,13 +713,16 @@ function handleMore(command: string, user: UserSummary) {
 async function resetPassword(user: UserSummary) {
   let temporaryPassword: string | undefined;
   try {
+    const stamp = accessGeneration();
     await ElMessageBox.confirm(`确认重置账户“${user.username}”的登录密码？`, "重置密码", {
       type: "warning",
       confirmButtonText: "确认重置",
       cancelButtonText: "取消",
     });
     temporaryPassword = generateTemporaryPassword();
+    if (stamp !== accessGeneration() || !canResetPassword.value) return;
     const reset = await props.client.resetUserPassword(user.id, temporaryPassword);
+    if (stamp !== accessGeneration()) return;
     if (!reset) {
       throw new Error("服务端未确认密码重置");
     }
@@ -730,6 +744,7 @@ async function resetPassword(user: UserSummary) {
 
 async function remove(user: UserSummary) {
   try {
+    const stamp = accessGeneration();
     await ElMessageBox.confirm(
       `确认删除账户“${user.username}”？其角色和岗位关系将一并解除。`,
       "删除账户",
@@ -739,6 +754,7 @@ async function remove(user: UserSummary) {
         cancelButtonText: "取消",
       },
     );
+    if (stamp !== accessGeneration() || !canDelete.value) return;
     await props.client.deleteUser(user.id);
     ElMessage.success("账户已删除");
     if (page.records.length === 1 && Number(query.pageNum) > 1) {
@@ -751,4 +767,29 @@ async function remove(user: UserSummary) {
     }
   }
 }
+const overlayTarget = usePlatformOverlayTarget();
+const accessGeneration = watchSystemAccess(
+  props,
+  [
+    canCreate,
+    canQuery,
+    canEdit,
+    canDelete,
+    canListRoles,
+    canListPosts,
+    canAssignInitialRole,
+    canAssignRole,
+    canResetPassword,
+  ],
+  () => {
+    formVisible.value = false;
+    rolesVisible.value = false;
+    lookupsRequest.invalidate();
+    roleOptions.value = [];
+    postOptions.value = [];
+    void loadLookups();
+    detailRequest.invalidate();
+    rolesRequest.invalidate();
+  },
+);
 </script>

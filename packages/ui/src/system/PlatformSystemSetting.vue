@@ -149,6 +149,7 @@ async function load() {
   });
 }
 async function save() {
+  if (!canEdit.value || saving.value) return;
   saving.value = true;
   try {
     const setting = await props.client.updateCurrentUserSetting({ ...form });

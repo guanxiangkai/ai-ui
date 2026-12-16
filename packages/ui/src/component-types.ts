@@ -1,4 +1,8 @@
-import type { AgentClient, SchedulerClient } from "@guanxiangkai/platform-client";
+import type {
+  PlatformPermissionPolicy,
+  AgentClient,
+  SchedulerClient,
+} from "@guanxiangkai/platform-client";
 
 /** 通用智能体管理页面标签。 */
 export type PlatformAgentTab = "definitions" | "sessions" | "invocations" | "voices";
@@ -13,8 +17,12 @@ export interface PlatformAgentProps {
   description?: string;
   /** 首次打开的管理标签。 */
   initialTab?: PlatformAgentTab;
+  /** 账号或租户切换时改变此标识，即使客户端实例和权限集合相同也会清空并重查。请勿传入令牌。 */
+  contextKey?: string | number;
   /** 当前用户拥有的权限编码。 */
   permissions?: readonly string[];
+  /** 页面共享的产品附加权限限制，不得授予当前会话未拥有的权限。 */
+  permissionPolicy?: PlatformPermissionPolicy;
   /** 超级管理员不受按钮权限限制。 */
   superAdmin?: boolean;
 }
@@ -95,8 +103,12 @@ export interface PlatformSchedulerProps {
   title?: string;
   /** 页面说明。 */
   description?: string;
+  /** 账号或租户切换时改变此标识，即使客户端实例和权限集合相同也会清空并重查。请勿传入令牌。 */
+  contextKey?: string | number;
   /** 当前用户拥有的权限编码。 */
   permissions?: readonly string[];
+  /** 页面共享的产品附加权限限制，不得授予当前会话未拥有的权限。 */
+  permissionPolicy?: PlatformPermissionPolicy;
   /** 超级管理员不受按钮权限限制。 */
   superAdmin?: boolean;
 }

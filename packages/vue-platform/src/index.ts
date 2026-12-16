@@ -1,5 +1,5 @@
 export { createPlatformPlugin, platformClientKey, usePlatformClient } from "./plugin.js";
-export { createPermissionGuard, hasPermissions } from "./permission.js";
+export { createPermissionGuard, hasPermissions, usePlatformAccess } from "./permission.js";
 export type { PermissionGuardOptions, PermissionMode } from "./permission.js";
 export { createPlatformSessionStore } from "./session.js";
 export type { PlatformSessionStoreOptions } from "./session.js";

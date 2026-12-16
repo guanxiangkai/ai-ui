@@ -1,12 +1,9 @@
-@import "./system/system.css";
-@import "./system/roles.css";
-
 .platform-management-page {
   --platform-management-accent: var(--platform-color-primary);
   --platform-management-accent-soft: var(--platform-color-primary-soft);
 
   min-width: 0;
-  padding: clamp(16px, 2.4vw, 28px);
+  padding: clamp(var(--platform-space-4), 2.4vw, var(--platform-space-8));
   color: var(--platform-color-text);
   background: var(--platform-management-background);
 }
@@ -53,15 +50,16 @@
   padding: var(--platform-space-4);
   background: var(--platform-color-surface);
   border: 1px solid var(--platform-color-border);
-  border-bottom: 0;
-  border-radius: var(--platform-radius-md) var(--platform-radius-md) 0 0;
+  border-bottom: 1px solid var(--platform-color-border);
+  border-radius: var(--platform-radius-md);
+  margin-bottom: var(--platform-space-3);
 }
 
 .platform-management-table {
   overflow: hidden;
   background: var(--platform-color-surface);
   border: 1px solid var(--platform-color-border);
-  border-radius: 0 0 var(--platform-radius-md) var(--platform-radius-md);
+  border-radius: var(--platform-radius-md);
   box-shadow: var(--platform-shadow-subtle);
 }
 

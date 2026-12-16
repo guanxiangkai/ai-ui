@@ -1,3 +1,4 @@
+import type { PlatformPermissionContext, PlatformPermissionPolicy } from "./auth.js";
 import type { AccessTokenPlacement } from "./token.js";
 
 /** 同步或异步返回值。 */
@@ -72,6 +73,8 @@ export type PlatformUnauthorizedHandler = (
 
 /** 单次平台请求参数。 */
 export interface PlatformRequestOptions {
+  /** 声明请求所需的单项权限。声明后必须能获取当前授权上下文，否则拒绝发送。 */
+  requiredPermission?: string;
   /** HTTP 方法。 */
   method?: "GET" | "POST" | "PUT" | "PATCH" | "DELETE";
   /** URL 查询参数。 */
@@ -105,6 +108,10 @@ export interface PlatformRequestClient {
 
 /** 平台 HTTP 客户端初始化参数。 */
 export interface PlatformClientOptions {
+  /** 为显式声明 requiredPermission 的请求提供当前有效身份，退出后返回 null。 */
+  getPermissionContext?: () => PlatformPermissionContext | null;
+  /** 在平台授权通过后执行的附加限制。 */
+  permissionPolicy?: PlatformPermissionPolicy;
   /** 网关基础地址，可以是绝对地址或浏览器相对地址；单个端点不得绕过该网关。 */
   baseUrl: string;
   /** 自定义 Fetch 实现，主要用于 SSR 或测试。 */

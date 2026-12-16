@@ -17,3 +17,15 @@ describe("PlatformLogin", () => {
     expect(wrapper.emitted("submit")?.at(0)).toEqual([{ username: "tester", password: "secret" }]);
   });
 });
+
+it("标题关联可用，提交中不重复发送", async () => {
+  const first = mount(PlatformLogin);
+  const second = mount(PlatformLogin, { props: { loading: true } });
+  expect(first.get("h1").attributes("id")).toBe(first.attributes("aria-labelledby"));
+  expect(second.get("form").attributes("aria-busy")).toBe("true");
+  await second.get("form").trigger("submit");
+  expect(second.text()).not.toContain("请输入账号和密码");
+  expect(second.emitted("submit")).toBeUndefined();
+  first.unmount();
+  second.unmount();
+});

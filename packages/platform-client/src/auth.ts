@@ -75,22 +75,47 @@ export interface AuthClient {
 
 /** 判断单个权限表达式是否精确或按冒号分段通配匹配。 */
 export function matchesPlatformPermission(owned: string, required: string): boolean {
+  if (!required || !owned || required.trim() !== required || owned.trim() !== owned) return false;
+  const requiredSegments = required.split(":");
+  if (requiredSegments.some((segment) => !segment.trim() || segment === "*")) return false;
   if (owned === "*" || owned === required) return true;
   const ownedSegments = owned.split(":");
-  const requiredSegments = required.split(":");
-  if (ownedSegments.length > requiredSegments.length) return false;
+  if (ownedSegments.length !== requiredSegments.length) return false;
   return ownedSegments.every(
     (segment, index) => segment === "*" || segment === requiredSegments[index],
   );
 }
 
-/** 判断权限集合是否允许访问指定平台能力。 */
+/** 业务附加限制。只对平台已经授予的操作求值，必须同步返回 true 才保留授权。 */
+export type PlatformPermissionPolicy = (permission: string) => boolean;
+
+/** 只包含前端授权判断所需的字段，无须向策略传递令牌。 */
+export interface PlatformPermissionContext {
+  /** 同权限用户或租户切换时变化的稳定身份标识，不得使用令牌。 */
+  readonly contextKey?: string | number;
+  /** 当前权限表达式。 */
+  readonly permissions: readonly string[];
+  /** 当前用户是否为平台管理员。 */
+  readonly superAdmin?: boolean;
+}
+
+/** 判断权限集合是否允许访问指定平台能力。产品策略可进一步限制管理员，不能新增授权。 */
 export function hasPlatformPermission(
   permissions: readonly string[],
   required: string,
   superAdmin = false,
+  policy?: PlatformPermissionPolicy,
 ): boolean {
-  return superAdmin || permissions.some((owned) => matchesPlatformPermission(owned, required));
+  const granted = superAdmin
+    ? matchesPlatformPermission("*", required)
+    : permissions.some((owned) => matchesPlatformPermission(owned, required));
+  if (!granted) return false;
+  if (policy === undefined) return true;
+  try {
+    return policy(required) === true;
+  } catch {
+    return false;
+  }
 }
 
 /** 平台认证 API。 */

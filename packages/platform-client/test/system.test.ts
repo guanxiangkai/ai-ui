@@ -233,6 +233,13 @@ describe("PlatformSystemClient", () => {
 });
 
 describe("hasPlatformPermission", () => {
+  it("未显式通配的前缀不扩大授权，分段通配只匹配一个层级", () => {
+    expect(hasPlatformPermission(["system:role"], "system:role:edit")).toBe(false);
+    expect(hasPlatformPermission(["system:*"], "system:role:edit")).toBe(false);
+    expect(hasPlatformPermission(["system:*:edit"], "system:role:edit")).toBe(true);
+    expect(hasPlatformPermission(["*"], "system:role:edit")).toBe(true);
+    expect(hasPlatformPermission(["*"], "system::edit")).toBe(false);
+  });
   it("supports exact, segmented wildcard and super administrator permissions", () => {
     expect(hasPlatformPermission(["system:role:*"], "system:role:edit")).toBe(true);
     expect(hasPlatformPermission(["system:user:list"], "system:role:edit")).toBe(false);

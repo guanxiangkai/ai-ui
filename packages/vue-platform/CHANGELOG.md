@@ -1,5 +1,17 @@
 # @guanxiangkai/vue-platform
 
+## 0.3.0
+
+### Minor Changes
+
+- 路由与组合函数支持 PlatformPermissionPolicy 附加限制。切换用户或租户时按身份重建页面上下文。
+
+### Patch Changes
+
+- Updated dependencies [5606241]
+- Updated dependencies
+  - @guanxiangkai/platform-client@0.7.0
+
 ## 0.2.5
 
 ### Patch Changes

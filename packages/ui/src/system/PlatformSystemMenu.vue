@@ -153,6 +153,7 @@
   </section>
 
   <el-dialog
+    :append-to="overlayTarget"
     v-model="dialogVisible"
     :title="activeId ? '编辑菜单' : '新增菜单'"
     width="760px"
@@ -251,6 +252,7 @@
 </template>
 
 <script setup lang="ts">
+import { usePlatformOverlayTarget } from "../theme.js";
 import { computed, onMounted, reactive, ref } from "vue";
 import type { FormInstance, FormRules, TagProps } from "element-plus";
 import {
@@ -281,7 +283,7 @@ import {
   type SystemOption,
 } from "@guanxiangkai/platform-client";
 import { useLatestRequest } from "../composables/useLatestRequest.js";
-import { hasSystemPermission, systemErrorMessage } from "./system-context";
+import { watchSystemAccess, hasSystemPermission, systemErrorMessage } from "./system-context";
 import type { SystemViewProps } from "./system-types";
 
 const props = withDefaults(defineProps<SystemViewProps>(), {
@@ -290,11 +292,11 @@ const props = withDefaults(defineProps<SystemViewProps>(), {
 });
 const emit = defineEmits<{ navigationChanged: [] }>();
 const can = (permission: string) => hasSystemPermission(props, permission);
-const canCreate = can("system:menu:add");
-const canQuery = can("system:menu:query");
-const canEdit = canQuery && can("system:menu:edit");
-const canToggle = can("system:menu:edit");
-const canDelete = can("system:menu:delete");
+const canCreate = computed(() => can("system:menu:add"));
+const canQuery = computed(() => can("system:menu:query"));
+const canEdit = computed(() => canQuery.value && can("system:menu:edit"));
+const canToggle = computed(() => can("system:menu:edit"));
+const canDelete = computed(() => can("system:menu:delete"));
 
 const listRequest = useLatestRequest();
 const detailRequest = useLatestRequest();
@@ -491,6 +493,7 @@ function buildPayload(): SystemMenuPayload {
 }
 
 async function submit() {
+  const stamp = accessGeneration();
   if (!formRef.value || !(await formRef.value.validate().catch(() => false))) {
     return;
   }
@@ -503,6 +506,13 @@ async function submit() {
     return;
   }
 
+  if (
+    !dialogVisible.value ||
+    submitting.value ||
+    !(activeId.value ? canEdit.value : canCreate.value)
+  )
+    return;
+  if (stamp !== accessGeneration()) return;
   submitting.value = true;
   try {
     const payload = buildPayload();
@@ -570,6 +580,7 @@ async function changeEnabled(menu: SystemMenu, enabled: boolean) {
 
 async function remove(menu: SystemMenu) {
   try {
+    const stamp = accessGeneration();
     await ElMessageBox.confirm(
       `确认删除菜单“${menu.menuTitle || menu.menuName}”？存在子菜单时后端将拒绝删除。`,
       "删除菜单",
@@ -579,6 +590,7 @@ async function remove(menu: SystemMenu) {
         cancelButtonText: "取消",
       },
     );
+    if (stamp !== accessGeneration() || !canDelete.value) return;
     await props.client.deleteMenu(menu.id);
     ElMessage.success("菜单已删除");
     await load();
@@ -589,4 +601,13 @@ async function remove(menu: SystemMenu) {
     }
   }
 }
+const overlayTarget = usePlatformOverlayTarget();
+const accessGeneration = watchSystemAccess(
+  props,
+  [canCreate, canQuery, canEdit, canToggle, canDelete],
+  () => {
+    dialogVisible.value = false;
+    detailRequest.invalidate();
+  },
+);
 </script>

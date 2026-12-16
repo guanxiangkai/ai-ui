@@ -120,6 +120,7 @@
   </section>
 
   <el-dialog
+    :append-to="overlayTarget"
     v-model="dictVisible"
     :title="activeDict ? '编辑字典' : '新增字典'"
     width="620px"
@@ -171,6 +172,7 @@
   </el-dialog>
 
   <el-drawer
+    :append-to="overlayTarget"
     v-model="itemsVisible"
     :title="`${itemTarget?.dictLabel || ''} · 字典项`"
     size="760px"
@@ -239,6 +241,7 @@
   </el-drawer>
 
   <el-dialog
+    :append-to="overlayTarget"
     v-model="itemFormVisible"
     :title="activeItem ? '编辑字典项' : '新增字典项'"
     width="580px"
@@ -289,6 +292,7 @@
 </template>
 
 <script setup lang="ts">
+import { usePlatformOverlayTarget } from "../theme.js";
 import { computed, onMounted, reactive, ref } from "vue";
 import type { FormInstance, FormRules } from "element-plus";
 import {
@@ -317,7 +321,7 @@ import type {
 } from "@guanxiangkai/platform-client";
 import PlatformPager from "./PlatformPager.vue";
 import { useLatestRequest } from "../composables/useLatestRequest.js";
-import { hasSystemPermission, systemErrorMessage } from "./system-context";
+import { watchSystemAccess, hasSystemPermission, systemErrorMessage } from "./system-context";
 import type { SystemViewProps } from "./system-types";
 
 type EnabledFilter = "all" | "true" | "false";
@@ -327,15 +331,15 @@ const props = withDefaults(defineProps<SystemViewProps>(), {
   superAdmin: false,
 });
 const can = (permission: string) => hasSystemPermission(props, permission);
-const canCreate = can("system:dict:add");
-const canEdit = can("system:dict:query") && can("system:dict:edit");
-const canToggle = can("system:dict:edit");
-const canDelete = can("system:dict:delete");
-const canListItems = can("system:dictItem:list");
-const canCreateItem = can("system:dictItem:add");
-const canEditItem = can("system:dictItem:query") && can("system:dictItem:edit");
-const canToggleItem = can("system:dictItem:edit");
-const canDeleteItem = can("system:dictItem:delete");
+const canCreate = computed(() => can("system:dict:add"));
+const canEdit = computed(() => can("system:dict:query") && can("system:dict:edit"));
+const canToggle = computed(() => can("system:dict:edit"));
+const canDelete = computed(() => can("system:dict:delete"));
+const canListItems = computed(() => can("system:dictItem:list"));
+const canCreateItem = computed(() => can("system:dictItem:add"));
+const canEditItem = computed(() => can("system:dictItem:query") && can("system:dictItem:edit"));
+const canToggleItem = computed(() => can("system:dictItem:edit"));
+const canDeleteItem = computed(() => can("system:dictItem:delete"));
 
 const listRequest = useLatestRequest();
 const detailRequest = useLatestRequest();
@@ -497,6 +501,7 @@ async function openEdit(dict: SystemDictionary) {
 }
 
 async function submitDict() {
+  const stamp = accessGeneration();
   if (!dictFormRef.value || !(await dictFormRef.value.validate().catch(() => false))) {
     return;
   }
@@ -508,6 +513,13 @@ async function submitDict() {
     sortOrder: dictForm.sortOrder,
     remark: dictForm.remark.trim() || undefined,
   };
+  if (
+    !dictVisible.value ||
+    submitting.value ||
+    !(activeDict.value ? canEdit.value : canCreate.value)
+  )
+    return;
+  if (stamp !== accessGeneration()) return;
   submitting.value = true;
   try {
     if (activeDict.value) {
@@ -545,6 +557,7 @@ async function changeEnabled(dict: SystemDictionary, enabled: boolean) {
 
 async function remove(dict: SystemDictionary) {
   try {
+    const stamp = accessGeneration();
     await ElMessageBox.confirm(
       `确认删除字典“${dict.dictLabel}”？请先清空其字典项和业务引用。`,
       "删除字典",
@@ -554,6 +567,7 @@ async function remove(dict: SystemDictionary) {
         cancelButtonText: "取消",
       },
     );
+    if (stamp !== accessGeneration() || !canDelete.value) return;
     await props.client.deleteDictionary(dict.id);
     ElMessage.success("字典已删除");
     await load();
@@ -654,6 +668,7 @@ async function openEditItem(item: SystemDictionaryItem) {
 }
 
 async function submitItem() {
+  const stamp = accessGeneration();
   if (
     !itemTarget.value ||
     !itemFormRef.value ||
@@ -674,6 +689,13 @@ async function submitItem() {
     sortOrder: itemForm.sortOrder,
     remark: itemForm.remark.trim() || undefined,
   };
+  if (
+    !itemFormVisible.value ||
+    itemSubmitting.value ||
+    !(activeItem.value ? canEditItem.value : canCreateItem.value)
+  )
+    return;
+  if (stamp !== accessGeneration()) return;
   itemSubmitting.value = true;
   try {
     if (activeItem.value) {
@@ -715,11 +737,13 @@ async function makeDefault(item: SystemDictionaryItem) {
 
 async function removeItem(item: SystemDictionaryItem) {
   try {
+    const stamp = accessGeneration();
     await ElMessageBox.confirm(`确认删除字典项“${item.itemLabel}”？`, "删除字典项", {
       type: "warning",
       confirmButtonText: "确认删除",
       cancelButtonText: "取消",
     });
+    if (stamp !== accessGeneration() || !canDeleteItem.value) return;
     await props.client.deleteDictionaryItem(item.id);
     ElMessage.success("字典项已删除");
     await Promise.all([loadItems(), load()]);
@@ -729,4 +753,27 @@ async function removeItem(item: SystemDictionaryItem) {
     }
   }
 }
+const overlayTarget = usePlatformOverlayTarget();
+const accessGeneration = watchSystemAccess(
+  props,
+  [
+    canCreate,
+    canEdit,
+    canToggle,
+    canDelete,
+    canListItems,
+    canCreateItem,
+    canEditItem,
+    canToggleItem,
+    canDeleteItem,
+  ],
+  () => {
+    dictVisible.value = false;
+    itemsVisible.value = false;
+    itemFormVisible.value = false;
+    detailRequest.invalidate();
+    itemsRequest.invalidate();
+    itemDetailRequest.invalidate();
+  },
+);
 </script>
