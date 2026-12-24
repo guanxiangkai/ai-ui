@@ -6,21 +6,21 @@ catalog:
   "@types/node": 26.6.12
   "@element-plus/icons-vue": 2.3.2
   "@vitejs/plugin-vue": 6.1.1
-  "@vue/compiler-sfc": 3.5.47
+  "@vue/compiler-sfc": 3.5.48
   "@vue/language-core": 3.4.1
   "@vue/test-utils": 2.6.0
-  element-plus: 2.14.9
+  element-plus: 2.14.10
   happy-dom: 21.0.4
   javascript-obfuscator: 5.12.0
-  pinia: 4.1.0
+  pinia: 4.1.1
   publint: 0.3.25
   typescript: 7.0.2
   vite: npm:@voidzero-dev/vite-plus-core@8.4.2000
   vite-plus: 1.10.0
   unplugin-dts: 1.1.2
   vitest: 5.1.2
-  vue: 3.5.47
-  vue-router: 5.7.1
+  vue: 3.5.48
+  vue-router: 5.7.6
 
 catalogs:
   # Vue SFC 宏解析和声明生成仍需要 TypeScript 6 的 JavaScript Compiler API。

@@ -739,4 +739,25 @@ describe("显式请求权限", () => {
     );
     expect(fetch).toHaveBeenCalledTimes(2);
   });
+  it("自定义传输忽略取消信号时仍及时结束请求", async () => {
+    const started = Promise.withResolvers<void>();
+    const response = Promise.withResolvers<Response>();
+    const controller = new AbortController();
+    const transformResponse = vi.fn();
+    const client = new PlatformHttpClient({
+      baseUrl: "/api",
+      fetch: () => {
+        started.resolve();
+        return response.promise;
+      },
+      transformResponse,
+    });
+    const request = client.request("/delayed", { signal: controller.signal, timeoutMs: 0 });
+    await started.promise;
+    controller.abort("navigation");
+    await expect(request).rejects.toMatchObject({ code: "REQUEST_ABORTED", details: "navigation" });
+    response.resolve(Response.json({ ok: true }));
+    await response.promise;
+    expect(transformResponse).not.toHaveBeenCalled();
+  });
 });

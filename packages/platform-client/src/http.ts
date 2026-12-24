@@ -325,9 +325,15 @@ export class PlatformHttpClient implements PlatformRequestClient {
         const { url, init } = builtRequest;
         // 等待身份提供器、转换钩子或 401 恢复期间，身份与策略可能已改变。
         verifyAccess();
-        const response = await this.fetchImplementation(url, init);
+        const response = await awaitWithAbort(
+          () => this.fetchImplementation(url, init),
+          controller.signal,
+        );
         verifyAccess();
-        let payload = await parseResponse(response, responseType);
+        let payload = await awaitWithAbort(
+          () => parseResponse(response, responseType),
+          controller.signal,
+        );
         verifyAccess();
         const responseContext = { path, url, response, responseType, payload };
         payload =

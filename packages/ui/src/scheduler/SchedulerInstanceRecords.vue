@@ -2,6 +2,8 @@
 import type { SchedulerInstance } from "@guanxiangkai/platform-client";
 import { ElEmpty, ElPagination, ElTable, ElTableColumn, ElTag } from "element-plus";
 
+import { formatTime } from "../format-time.js";
+
 interface Props {
   /** 当前选定任务的单页执行实例。 */
   instances: SchedulerInstance[];
@@ -34,12 +36,6 @@ function instanceTagType(code: string): "success" | "warning" | "danger" | "info
   if (code === "FAILED" || code === "STOPPED") return "danger";
   if (code === "RUNNING" || code.startsWith("WAITING")) return "warning";
   return "info";
-}
-
-function formatTime(value: string | null | undefined): string {
-  if (value === null || value === undefined || value.length === 0) return "—";
-  const date = new Date(value);
-  return Number.isNaN(date.getTime()) ? value : date.toLocaleString("zh-CN", { hour12: false });
 }
 </script>
 
