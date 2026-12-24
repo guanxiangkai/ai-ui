@@ -1,5 +1,16 @@
 # @guanxiangkai/ui
 
+## 0.4.1
+
+### Patch Changes
+
+- 6827543: 自定义请求传输和响应正文读取支持及时取消。智能体和调度记录共用中文时间格式化器。
+
+  表单选项按路径合并并发请求，缓存 30 秒，切换身份或权限时取消请求并清空选项。
+
+- Updated dependencies [6827543]
+  - @guanxiangkai/platform-client@0.7.1
+
 ## 0.4.0
 
 ### Minor Changes

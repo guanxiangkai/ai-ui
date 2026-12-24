@@ -37,6 +37,7 @@ export default defineConfig({
     rolldownOptions: {
       external: createExternalMatcher([
         "@guanxiangkai/platform-client",
+        "@tanstack/query-core",
         "@element-plus/icons-vue",
         "element-plus",
         "vue",
