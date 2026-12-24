@@ -15,13 +15,6 @@ export function stateTag(value: string): AgentStateTag {
   return "info";
 }
 
-/** 按中文管理端格式展示时间。 */
-export function formatTime(value: string | null | undefined): string {
-  if (!value) return "—";
-  const date = new Date(value);
-  return Number.isNaN(date.getTime()) ? value : date.toLocaleString("zh-CN", { hour12: false });
-}
-
 /** 以适合列表阅读的单位展示字节数。 */
 export function formatBytes(value: number): string {
   if (value < 1024) return `${value} B`;

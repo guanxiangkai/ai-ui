@@ -3,7 +3,8 @@ import type { AgentVoiceRecord } from "@guanxiangkai/platform-client";
 import { ElEmpty, ElTable, ElTableColumn, ElTag } from "element-plus";
 import { computed } from "vue";
 
-import { formatBytes, formatTime, stateTag } from "./agent-view.js";
+import { formatTime } from "../format-time.js";
+import { formatBytes, stateTag } from "./agent-view.js";
 
 const props = defineProps<{
   rows: readonly AgentVoiceRecord[];

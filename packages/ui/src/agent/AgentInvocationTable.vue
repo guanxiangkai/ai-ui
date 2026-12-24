@@ -3,7 +3,8 @@ import type { AgentInvocation } from "@guanxiangkai/platform-client";
 import { ElEmpty, ElTable, ElTableColumn, ElTag } from "element-plus";
 import { computed } from "vue";
 
-import { formatTime, providerLabel, stateTag } from "./agent-view.js";
+import { formatTime } from "../format-time.js";
+import { providerLabel, stateTag } from "./agent-view.js";
 
 const props = defineProps<{
   rows: readonly AgentInvocation[];

@@ -402,8 +402,8 @@ export class PlatformSystemClient {
     return this.http.request<void>(`${basePath}/${encodeId(id)}`, { method: "DELETE" });
   }
 
-  listOptions(path: string): Promise<SystemOption[]> {
-    return this.http.request<SystemOption[]>(path);
+  listOptions(path: string, options?: { signal?: AbortSignal }): Promise<SystemOption[]> {
+    return this.http.request<SystemOption[]>(path, options);
   }
 
   listUsers(query: SystemQuery): Promise<SystemPage<UserSummary>> {

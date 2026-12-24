@@ -167,7 +167,7 @@
 
 <script setup lang="ts">
 import { usePlatformOverlayTarget } from "../theme.js";
-import { computed, onMounted, reactive, ref } from "vue";
+import { computed, onMounted, onScopeDispose, reactive, ref } from "vue";
 import type { FormInstance, FormRules } from "element-plus";
 import {
   ElAlert,
@@ -193,6 +193,7 @@ import type {
 } from "@guanxiangkai/platform-client";
 import PlatformPager from "./PlatformPager.vue";
 import PlatformSystemField from "./PlatformSystemField.vue";
+import { createOptionQueries } from "./option-queries.js";
 import { useLatestRequest } from "../composables/useLatestRequest.js";
 import { watchSystemAccess, hasSystemPermission, systemErrorMessage } from "./system-context";
 import type { SystemEntityConfig, SystemViewProps } from "./system-types";
@@ -220,6 +221,8 @@ const canDelete = computed(() => can("delete"));
 const listRequest = useLatestRequest();
 const detailRequest = useLatestRequest();
 const optionsRequest = useLatestRequest();
+const optionQueries = createOptionQueries();
+onScopeDispose(() => optionQueries.clear());
 const loading = listRequest.loading;
 const detailLoading = detailRequest.loading;
 const submitting = ref(false);
@@ -342,12 +345,11 @@ function resetForm() {
 }
 
 async function loadFieldOptions() {
-  const fields = props.config.formFields.filter(
-    (field) => field.optionsPath && !fieldOptions[field.key]?.length,
-  );
+  const fields = props.config.formFields.filter((field) => field.optionsPath);
+  for (const key of Object.keys(fieldOptions)) delete fieldOptions[key];
   if (!fields.length) return;
   await optionsRequest.run(
-    () => Promise.all(fields.map((field) => props.client.listOptions(field.optionsPath!))),
+    () => Promise.all(fields.map((field) => optionQueries.load(props.client, field.optionsPath!))),
     {
       onSuccess: (options) => {
         fields.forEach((field, index) => {
@@ -483,6 +485,8 @@ const accessGeneration = watchSystemAccess(
     dialogVisible.value = false;
     detailRequest.invalidate();
     optionsRequest.invalidate();
+    optionQueries.clear();
+    for (const key of Object.keys(fieldOptions)) delete fieldOptions[key];
   },
 );
 </script>

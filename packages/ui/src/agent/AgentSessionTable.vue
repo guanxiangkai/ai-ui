@@ -3,7 +3,8 @@ import type { AgentSession } from "@guanxiangkai/platform-client";
 import { ElButton, ElEmpty, ElTable, ElTableColumn, ElTag } from "element-plus";
 import { computed } from "vue";
 
-import { formatTime, stateTag } from "./agent-view.js";
+import { formatTime } from "../format-time.js";
+import { stateTag } from "./agent-view.js";
 
 const props = defineProps<{
   rows: readonly AgentSession[];
