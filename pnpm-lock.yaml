@@ -214,8 +214,8 @@ catalogs:
       specifier: 21.0.4
       version: 21.0.4
     javascript-obfuscator:
-      specifier: 5.12.0
-      version: 5.12.0
+      specifier: 5.12.2
+      version: 5.12.2
     pinia:
       specifier: 4.1.1
       version: 4.1.1
@@ -284,7 +284,7 @@ importers:
     dependencies:
       javascript-obfuscator:
         specifier: 'catalog:'
-        version: 5.12.0
+        version: 5.12.2
     devDependencies:
       typescript:
         specifier: 'catalog:'
@@ -1852,8 +1852,8 @@ packages:
   isexe@2.0.0:
     resolution: {integrity: sha512-RHxMLp9lnKHGHRng9QFhRCMbYAcVpn69smSGcq3f36xjgVVWThj4qqLbTLlq7Ssj8B+fIQ1EuCEGI2lKsyQeIw==}
 
-  javascript-obfuscator@5.12.0:
-    resolution: {integrity: sha512-bO3Yb1gvaUxr1VpIlIssNolStKGAJuKXux46ui8DYf8v7JwawND29kBLLaujQG4HFiKhXwpqxC1N7ghI5eS2Kw==}
+  javascript-obfuscator@5.12.2:
+    resolution: {integrity: sha512-jS/iiy25Ue7+q6H1wVmoGBZJWti5WDZEUbSgCrJ4RQGL4Kf6A8U7FmhXHTcSAiUggFr6vW+b7Hoxt7RfkTG6Ow==}
     engines: {node: '>=20.0.0'}
     hasBin: true
 
@@ -3974,7 +3974,7 @@ snapshots:
 
   isexe@2.0.0: {}
 
-  javascript-obfuscator@5.12.0:
+  javascript-obfuscator@5.12.2:
     dependencies:
       '@javascript-obfuscator/escodegen': 2.4.2
       '@javascript-obfuscator/estraverse': 5.4.0
